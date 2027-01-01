@@ -1,7 +1,7 @@
 {
   "name": "blast-hud",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "BLAST HUD CS2 GSI Broadcast HUD & Tournament Manager",
   "author": "BLAST HUD",
   "type": "module",
