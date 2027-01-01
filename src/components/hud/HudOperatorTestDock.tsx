@@ -35,10 +35,6 @@ export const HudOperatorTestDock: React.FC = () => {
     setDemoFocusedSteamId,
     demoFlashValue,
     setDemoFlashValue,
-    demo1v1Enabled,
-    setDemo1v1Enabled,
-    demo1v1CamsEnabled,
-    setDemo1v1CamsEnabled,
     demoUrgentTimerEnabled,
     setDemoUrgentTimerEnabled,
   } = useHudDemoPreview();
@@ -57,7 +53,7 @@ export const HudOperatorTestDock: React.FC = () => {
       configuredPlayers: players,
       focusedDemoSteamId: demoFocusedSteamId,
       demoFlashValue,
-      demo1v1Enabled: demo1v1Enabled && demoPhasePreview !== 'freezetime',
+      demo1v1Enabled: false,
       mapName: normalizedHud.normalizedMapName || matchConfig.currentMapName,
     });
     return [...roster.teamAPlayers, ...roster.teamBPlayers].filter((p) => p.isAlive);
@@ -73,8 +69,6 @@ export const HudOperatorTestDock: React.FC = () => {
     players,
     demoFocusedSteamId,
     demoFlashValue,
-    demo1v1Enabled,
-    demoPhasePreview,
   ]);
 
   const handleCycleDemoFocus = () => {
@@ -88,8 +82,6 @@ export const HudOperatorTestDock: React.FC = () => {
     setDemoPhasePreview('live');
     setDemoBombPreview('none');
     setDemoFlashValue(0);
-    setDemo1v1Enabled(false);
-    setDemo1v1CamsEnabled(true);
     setDemoUrgentTimerEnabled(false);
     setDemoFocusedSteamId(null);
     updateOverlayFlags({
@@ -201,22 +193,6 @@ export const HudOperatorTestDock: React.FC = () => {
               </button>
               <button
                 type="button"
-                data-testid="hud-test-demo-1v1"
-                onClick={() => setDemo1v1Enabled(!demo1v1Enabled)}
-                className={`${btnBase} ${demo1v1Enabled ? btnRose : btnIdle}`}
-              >
-                1v1 Clutch
-              </button>
-              <button
-                type="button"
-                data-testid="hud-test-demo-1v1-cams"
-                onClick={() => setDemo1v1CamsEnabled(!demo1v1CamsEnabled)}
-                className={`${btnBase} ${demo1v1CamsEnabled ? btnSky : btnIdle}`}
-              >
-                1v1 Cams: {demo1v1CamsEnabled ? 'ON' : 'OFF'}
-              </button>
-              <button
-                type="button"
                 data-testid="hud-test-demo-focus-cycle"
                 onClick={handleCycleDemoFocus}
                 disabled={demoPlayers.length === 0}
@@ -261,20 +237,6 @@ export const HudOperatorTestDock: React.FC = () => {
               Scoreboard Callouts &amp; Alive Bar
             </div>
             <div className="flex flex-wrap gap-1">
-              <button
-                type="button"
-                data-testid="hud-test-no-tag-mode"
-                aria-pressed={Boolean(overlayFlags.scoreboardNoTagMode)}
-                onClick={() =>
-                  updateOverlayFlags({
-                    scoreboardNoTagMode: !overlayFlags.scoreboardNoTagMode,
-                  })
-                }
-                title="Keep full team name wings intact at full width without compressing to compact tags"
-                className={`${btnBase} ${overlayFlags.scoreboardNoTagMode ? btnSky : btnIdle}`}
-              >
-                No Tag: {overlayFlags.scoreboardNoTagMode ? 'ON' : 'OFF'}
-              </button>
               <button
                 type="button"
                 data-testid="hud-test-killfeed-tags"

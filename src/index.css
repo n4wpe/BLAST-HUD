@@ -2862,6 +2862,26 @@ html[data-obs-mode="true"] #root {
   animation: mainhud-plant-fill 3200ms linear forwards;
 }
 
+/* Planted C4 icon flicker in top scoreboard center (pure GPU opacity/transform) */
+@keyframes mainhud-c4-flicker {
+  0%, 100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+  45% {
+    opacity: 0.32;
+    transform: scale3d(0.95, 0.95, 1);
+  }
+  55% {
+    opacity: 0.32;
+    transform: scale3d(0.95, 0.95, 1);
+  }
+}
+
+.animate-mainhud-c4-flicker {
+  animation: mainhud-c4-flicker 950ms ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-mainhud-urgent-tick,
   .animate-mainhud-roundwin-wipe-top,
@@ -2886,9 +2906,11 @@ html[data-obs-mode="true"] #root {
   .animate-mainhud-badge-left,
   .animate-mainhud-badge-right,
   .animate-mainhud-badge-exit-left,
-  .animate-mainhud-badge-exit-right {
+  .animate-mainhud-badge-exit-right,
+  .animate-mainhud-c4-flicker {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 

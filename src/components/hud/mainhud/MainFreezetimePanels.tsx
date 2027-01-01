@@ -29,6 +29,7 @@ import { usePresenceLatch } from './usePresenceLatch';
 export interface MainFreezetimePanelHostProps {
   demoMode: boolean;
   demoBombState: 'none' | 'planted' | 'defusing' | 'defused' | 'exploded';
+  isFreezetime: boolean;
   roundWinActiveSide: 'left' | 'right' | null;
   isReplayMode: boolean;
   leftPlayers: ReadonlyArray<NormalizedPlayer>;
@@ -444,6 +445,7 @@ const MainTopOfScoreboardPanel: React.FC<{
 export const MainFreezetimePanelHost: React.FC<MainFreezetimePanelHostProps> = ({
   demoMode,
   demoBombState,
+  isFreezetime,
   roundWinActiveSide,
   isReplayMode,
   leftPlayers,
@@ -476,6 +478,7 @@ export const MainFreezetimePanelHost: React.FC<MainFreezetimePanelHostProps> = (
 
   const panelKind = resolveFreezetimePanelKind({
     isReplayMode,
+    isFreezetime,
     showRoundHistory: overlayFlags.showRoundHistory,
     testFreezetimePanel: overlayFlags.testFreezetimePanel,
     isMatchPaused,

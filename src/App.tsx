@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { HlaePage } from './components/admin/HlaePage';
 import { LivePage } from './components/admin/LivePage';
 import { MatchOverlaysTab } from './components/admin/MatchOverlaysTab';
 import { PlayersPage } from './components/admin/PlayersPage';
@@ -34,6 +35,7 @@ function resolveRoute(pathname: string): StageXRoute {
   if (pathname.startsWith('/match')) return '/match';
   if (pathname.startsWith('/teams')) return '/teams';
   if (pathname.startsWith('/players')) return '/players';
+  if (pathname.startsWith('/hlae')) return '/hlae';
   if (pathname.startsWith('/settings')) return '/settings';
   return '/hud';
 }
@@ -229,6 +231,7 @@ function StageXShell() {
             {route === '/match' && <MatchOverlaysTab />}
             {route === '/teams' && <TeamsPage />}
             {route === '/players' && <PlayersPage />}
+            {route === '/hlae' && <HlaePage />}
             {route === '/settings' && (
               <SettingsPage onRegisterUnsavedGuard={registerUnsavedGuard} />
             )}

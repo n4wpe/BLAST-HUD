@@ -532,6 +532,7 @@ export type MainHudFreezetimePanelKind =
 
 export function resolveFreezetimePanelKind(params: {
   isReplayMode: boolean;
+  isFreezetime?: boolean;
   showRoundHistory?: boolean;
   testFreezetimePanel?: string | null;
   isMatchPaused: boolean;
@@ -555,7 +556,7 @@ export function resolveFreezetimePanelKind(params: {
   if (explicit === 'TOP_OF_SCOREBOARD') return 'TOP_OF_SCOREBOARD';
   if (explicit === 'TOP_FRAGGERS_H2H') return 'TOP_OF_SCOREBOARD';
 
-  if (params.showRoundHistory && !hasBlockingCenterBanner) {
+  if (params.showRoundHistory && (params.isFreezetime ?? true) && !hasBlockingCenterBanner) {
     return 'ROUND_HISTORY';
   }
 

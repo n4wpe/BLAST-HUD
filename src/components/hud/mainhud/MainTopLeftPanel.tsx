@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useStageX } from '../../../context/StageXContext';
 import {
   normalizeVetoMapKey,
@@ -37,6 +37,21 @@ export const MainTopLeftPanel: React.FC<MainTopLeftPanelProps> = React.memo(({
 
   const [cycleView, setCycleView] = useState<MainHudTopLeftView>('veto');
   const [hasCycled, setHasCycled] = useState(false);
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const headerNonce = overlayFlags.topLeftHeaderNonce ?? 0;
+  const lastHeaderNonceRef = useRef<number>(headerNonce);
+
+  useEffect(() => {
+    if (headerNonce === lastHeaderNonceRef.current) return;
+    lastHeaderNonceRef.current = headerNonce;
+    if (hasVetoMaps) {
+      setHeaderHidden(false);
+      setHasCycled(true);
+      setCycleView((prev) => toggleTopLeftHeaderView(prev));
+    } else {
+      setHeaderHidden((prev) => !prev);
+    }
+  }, [headerNonce, hasVetoMaps]);
 
   useEffect(() => {
     if (highlightMode || !hasVetoMaps) {
@@ -49,9 +64,11 @@ export const MainTopLeftPanel: React.FC<MainTopLeftPanelProps> = React.memo(({
       setCycleView((prev) => toggleTopLeftHeaderView(prev));
     }, MAINHUD_TOP_LEFT_CYCLE_MS);
     return () => window.clearInterval(timer);
-  }, [highlightMode, hasVetoMaps]);
+  }, [highlightMode, hasVetoMaps, headerNonce]);
 
   const activeView = resolveTopLeftHeaderView({ hasVetoMaps, cycleView });
+  const isCutoutMinimap = (overlayFlags.minimapMode ?? 'CUSTOM') === 'CUTOUT';
+  const showHeader = !highlightMode && !headerHidden;
 
   const teamById = useMemo(() => {
     const map = new Map<string, (typeof teams)[number]>();
@@ -83,8 +100,8 @@ export const MainTopLeftPanel: React.FC<MainTopLeftPanelProps> = React.memo(({
         }}
         className="pointer-events-none absolute z-20 flex flex-col select-none"
       >
-        {/* Header: hidden in Highlight HUD; otherwise 362x60 #1E1738 */}
-        {!highlightMode && (
+        {/* Header: hidden in Highlight HUD or when toggled off; otherwise 362x60 #1E1738 */}
+        {showHeader && (
           <div
             data-testid="mainhud-top-left-header"
             data-header-view={activeView}
@@ -191,16 +208,17 @@ export const MainTopLeftPanel: React.FC<MainTopLeftPanelProps> = React.memo(({
           </div>
         )}
 
-        {/* Minimap Radar Box (362x337, rgba(0,0,0,0.7)); all 4 corners rounded in Highlight HUD */}
+        {/* Minimap Radar Box (362x337, rgba(0,0,0,0.7) in CUSTOM, transparent in CUTOUT) */}
         {(overlayFlags.showRadar ?? true) && (
           <div
             data-testid="mainhud-minimap"
+            data-minimap-mode={isCutoutMinimap ? 'CUTOUT' : 'CUSTOM'}
             style={{
               width: `${MAINHUD_GEOMETRY.topLeftWidth}px`,
               height: `${MAINHUD_GEOMETRY.radarHeight}px`,
-              backgroundColor: MAINHUD_COLORS.radarBackdrop,
-              borderTopLeftRadius: highlightMode ? `${MAINHUD_GEOMETRY.radius}px` : 0,
-              borderTopRightRadius: highlightMode ? `${MAINHUD_GEOMETRY.radius}px` : 0,
+              backgroundColor: isCutoutMinimap ? 'transparent' : MAINHUD_COLORS.radarBackdrop,
+              borderTopLeftRadius: !showHeader ? `${MAINHUD_GEOMETRY.radius}px` : 0,
+              borderTopRightRadius: !showHeader ? `${MAINHUD_GEOMETRY.radius}px` : 0,
               borderBottomLeftRadius: `${MAINHUD_GEOMETRY.radius}px`,
               borderBottomRightRadius: `${MAINHUD_GEOMETRY.radius}px`,
             }}

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Flame, Timer } from 'lucide-react';
 import { useStageX } from '../../../context/StageXContext';
 import { TeamLogo } from '../../shared/TeamLogo';
+import { HudSvgMaskIcon } from '../../shared/KdaBroadcastIcons';
 import { computeTimeoutRemainingSec } from '../../../utils/tacticalTimeoutLogic';
 import { resolveMatchPointCallout } from '../../../utils/stagexLogic';
 import { HudComponentAnchor } from '../HudComponentAnchor';
@@ -140,11 +141,14 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
   const maxRegRounds = live.gameSource === 'CSGO_LEGACY' ? 30 : 24;
   const mapPhase = demoMode ? 'live' : live.map.phase;
   const roundPhase = demoMode ? demoPhase : live.round.phase;
-  const bombState = demoMode
-    ? demoBombState !== 'none'
-      ? demoBombState
-      : null
-    : normalizedHud.c4.state;
+  const bombState = overlayFlags.testDefusingPreview
+    ? 'defusing'
+    : demoMode
+      ? demoBombState !== 'none'
+        ? demoBombState
+        : null
+      : normalizedHud.c4.state;
+  const isBombPlanted = bombState === 'planted' || bombState === 'defusing';
 
   const isMatchPaused = resolveMatchPausedState({
     testMatchPausedPreview: overlayFlags.testMatchPausedPreview,
@@ -523,6 +527,7 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
                 <span
                   data-testid="mainhud-clock"
                   data-urgent={isUrgentTimer ? 'true' : 'false'}
+                  data-bomb-planted={isBombPlanted ? 'true' : 'false'}
                   style={{
                     ...MAINHUD_TABULAR_STYLE,
                     fontSize: '32px',
@@ -531,7 +536,20 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
                   }}
                   className="flex h-[36px] items-center justify-center overflow-visible text-center font-extrabold tracking-[0.01em]"
                 >
-                  {isUrgentTimer ? (
+                  {isBombPlanted ? (
+                    <span
+                      data-testid="mainhud-bomb-c4-icon"
+                      data-c4-color={MAINHUD_COLORS.t}
+                      className="animate-mainhud-c4-flicker flex items-center justify-center"
+                    >
+                      <HudSvgMaskIcon
+                        src="/icons/c4.svg"
+                        color={MAINHUD_COLORS.t}
+                        widthPx={22}
+                        heightPx={34}
+                      />
+                    </span>
+                  ) : isUrgentTimer ? (
                     <span
                       key={timerValue}
                       data-testid="mainhud-clock-urgent-tick"

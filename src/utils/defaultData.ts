@@ -1100,6 +1100,8 @@ export const DEFAULT_OVERLAY_FLAGS: OverlayFlags = {
   showPlayerCards: true,
   showFocusedPlayer: true,
   showTopRightPanel: true,
+  showSponsor: true,
+  topLeftHeaderNonce: 0,
   showKillfeed: true,
   showKillfeedTeamTags: true,
   showOverlayDemoSpeed: true,
@@ -1199,6 +1201,11 @@ export function sanitizeOverlayFlags(raw?: Partial<OverlayFlags> | null): Overla
     showPlayerCards: raw?.showPlayerCards ?? true,
     showFocusedPlayer: raw?.showFocusedPlayer ?? true,
     showTopRightPanel: raw?.showTopRightPanel ?? true,
+    showSponsor: raw?.showSponsor ?? true,
+    topLeftHeaderNonce:
+      typeof raw?.topLeftHeaderNonce === 'number' && Number.isFinite(raw.topLeftHeaderNonce)
+        ? Math.max(0, Math.floor(raw.topLeftHeaderNonce))
+        : 0,
     showKillfeed: raw?.showKillfeed ?? true,
     showKillfeedTeamTags: raw?.showKillfeedTeamTags ?? true,
     showOverlayDemoSpeed: raw?.showOverlayDemoSpeed ?? true,

@@ -35,7 +35,7 @@ const VPK_FILENAME_OVERRIDES: Record<string, string> = {
   m4a1_s: 'm4a1_silencer',
   m4a1s: 'm4a1_silencer',
   m4a4: 'm4a1',
-  m249: 'negev',
+  m249: 'm249',
   galil: 'galilar',
   mp5_sd: 'mp5sd',
   r8: 'revolver',
@@ -85,9 +85,11 @@ const VPK_FILENAME_OVERRIDES: Record<string, string> = {
   attackerinair: 'inairkill',
 };
 
+const PNG_VPK_ICON_FILENAMES = new Set<string>(['m249']);
+
 /**
  * Strips leading `weapon_` prefix from CS2 & CS:GO Legacy GSI keys and resolves
- * the exact filename inside `/icons/${filename}.svg`.
+ * the exact filename inside `/icons/${filename}.{svg|png}`.
  */
 export function resolveVpkIconFilename(rawKey: string): string {
   const normalized = rawKey
@@ -100,7 +102,9 @@ export function resolveVpkIconFilename(rawKey: string): string {
 }
 
 export function getVpkIconUrl(rawKey: string): string {
-  return `/icons/${resolveVpkIconFilename(rawKey)}.svg`;
+  const filename = resolveVpkIconFilename(rawKey);
+  const ext = PNG_VPK_ICON_FILENAMES.has(filename) ? 'png' : 'svg';
+  return `/icons/${filename}.${ext}`;
 }
 
 const KNIFE_AND_UTILITY_PREFIXES = [

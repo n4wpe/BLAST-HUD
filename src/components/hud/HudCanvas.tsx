@@ -1,9 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStageX } from '../../context/StageXContext';
 import type { HudPreviewBackdrop } from '../../types/stagex';
-import {
-  INACTIVE_CLUTCH_1V1_LATCH,
-} from '../../utils/clutchLayoutLogic';
 import { buildDemoHudRoster } from '../../utils/demoHudPlayers';
 import { buildHudFontCssVars, resolveHudFonts } from '../../utils/hudFonts';
 import { buildHudThemeCssVars, resolveHudTheme } from '../../utils/hudTheme';
@@ -98,8 +95,6 @@ export function HudCanvas({
   const [demoExplosionNonce, setDemoExplosionNonce] = useState<number>(0);
   const [demoFocusedSteamId, setDemoFocusedSteamId] = useState<string | null>(null);
   const [demoFlashValue, setDemoFlashValue] = useState<number>(0);
-  const [demo1v1Enabled, setDemo1v1Enabled] = useState<boolean>(false);
-  const [demo1v1CamsEnabled, setDemo1v1CamsEnabled] = useState<boolean>(false);
   const [demoUrgentTimerEnabled, setDemoUrgentTimerEnabled] = useState<boolean>(false);
   const [roundWinActiveSide, setRoundWinActiveSide] = useState<'left' | 'right' | null>(null);
 
@@ -117,7 +112,7 @@ export function HudCanvas({
       configuredPlayers: players,
       focusedDemoSteamId: demoFocusedSteamId,
       demoFlashValue,
-      demo1v1Enabled: demo1v1Enabled && demoPhasePreview !== 'freezetime',
+      demo1v1Enabled: false,
       mapName: normalizedHud.normalizedMapName || matchConfig.currentMapName,
     });
   }, [
@@ -132,8 +127,6 @@ export function HudCanvas({
     players,
     demoFocusedSteamId,
     demoFlashValue,
-    demo1v1Enabled,
-    demoPhasePreview,
   ]);
 
   const leftPlayers = demoRoster ? demoRoster.teamAPlayers : normalizedHud.leftTeam.players;
@@ -165,13 +158,8 @@ export function HudCanvas({
       setDemoFocusedSteamId,
       demoFlashValue,
       setDemoFlashValue,
-      demo1v1Enabled,
-      setDemo1v1Enabled,
-      demo1v1CamsEnabled,
-      setDemo1v1CamsEnabled,
       demoUrgentTimerEnabled,
       setDemoUrgentTimerEnabled,
-      clutch1v1Latch: INACTIVE_CLUTCH_1V1_LATCH,
       isObsMode,
       isOverlayMode,
     }),
@@ -185,8 +173,6 @@ export function HudCanvas({
       triggerDemoBombExplosion,
       demoFocusedSteamId,
       demoFlashValue,
-      demo1v1Enabled,
-      demo1v1CamsEnabled,
       demoUrgentTimerEnabled,
     ],
   );
@@ -269,6 +255,7 @@ export function HudCanvas({
       <MainFreezetimePanelHost
         demoMode={isDemoModeActive}
         demoBombState={demoBombPreview}
+        isFreezetime={isFreezetime}
         roundWinActiveSide={roundWinActiveSide}
         isReplayMode={isReplayMode}
         leftPlayers={leftPlayers}
@@ -298,6 +285,7 @@ export function HudCanvas({
           <MainPlayerRail
             players={leftPlayers}
             side={normalizedHud.leftTeam.side}
+            teamMeta={normalizedHud.leftTeam.meta}
             align="left"
             isFreezetime={isFreezetime}
             highlightMode={isHighlightMode}
@@ -306,6 +294,7 @@ export function HudCanvas({
           <MainPlayerRail
             players={rightPlayers}
             side={normalizedHud.rightTeam.side}
+            teamMeta={normalizedHud.rightTeam.meta}
             align="right"
             isFreezetime={isFreezetime}
             highlightMode={isHighlightMode}

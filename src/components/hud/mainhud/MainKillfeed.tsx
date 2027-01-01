@@ -15,14 +15,30 @@ const MAX_VISIBLE_ROWS = 5;
 const KILLFEED_EXIT_MS = 200;
 const KILLFEED_TEXT_SHADOW = '0 4px 4px rgba(0, 0, 0, 0.25)';
 
-const KillfeedRow: React.FC<{ event: KillfeedEvent; isExiting: boolean }> = React.memo(
-  ({ event, isExiting }) => {
-    const isSuicide = Boolean(event.isSuicide || !event.killer);
-    const killerColor = event.killer ? resolveSideHex(event.killer.side) : MAINHUD_COLORS.white;
-    const victimColor = resolveSideHex(event.victim.side);
-    const assisterColor = event.assister ? resolveSideHex(event.assister.side) : MAINHUD_COLORS.white;
+const KillfeedRow: React.FC<{
+  event: KillfeedEvent;
+  isExiting: boolean;
+  showTeamTags: boolean;
+  ctTag: string;
+  tTag: string;
+}> = React.memo(({ event, isExiting, showTeamTags, ctTag, tTag }) => {
+  const isSuicide = Boolean(event.isSuicide || !event.killer);
+  const killerColor = event.killer ? resolveSideHex(event.killer.side) : MAINHUD_COLORS.white;
+  const victimColor = resolveSideHex(event.victim.side);
+  const assisterColor = event.assister ? resolveSideHex(event.assister.side) : MAINHUD_COLORS.white;
 
-    return (
+  const resolveTag = (side: 'CT' | 'T' | null | undefined, name: string): string => {
+    if (!showTeamTags) return '';
+    const tag = side === 'CT' ? ctTag : side === 'T' ? tTag : '';
+    if (!tag) return '';
+    if (name.toUpperCase().startsWith(`${tag.toUpperCase()} `)) return '';
+    return tag;
+  };
+  const killerTag = event.killer ? resolveTag(event.killer.side, event.killer.name) : '';
+  const assisterTag = event.assister ? resolveTag(event.assister.side, event.assister.name) : '';
+  const victimTag = resolveTag(event.victim.side, event.victim.name);
+
+  return (
       <div
         data-testid={`mainhud-killfeed-row-${event.id}`}
         data-phase={isExiting ? 'exit' : 'enter'}
@@ -59,6 +75,7 @@ const KillfeedRow: React.FC<{ event: KillfeedEvent; isExiting: boolean }> = Reac
               textShadow: KILLFEED_TEXT_SHADOW,
             }}
           >
+            {killerTag ? <span className="mr-[5px] text-white/75">{killerTag}</span> : null}
             {event.killer.name}
           </span>
           {event.assister && (
@@ -86,6 +103,7 @@ const KillfeedRow: React.FC<{ event: KillfeedEvent; isExiting: boolean }> = Reac
                   textShadow: KILLFEED_TEXT_SHADOW,
                 }}
               >
+                {assisterTag ? <span className="mr-[5px] text-white/75">{assisterTag}</span> : null}
                 {event.assister.name}
               </span>
             </>
@@ -172,6 +190,7 @@ const KillfeedRow: React.FC<{ event: KillfeedEvent; isExiting: boolean }> = Reac
           textShadow: KILLFEED_TEXT_SHADOW,
         }}
       >
+        {victimTag ? <span className="mr-[5px] text-white/75">{victimTag}</span> : null}
         {event.victim.name}
       </span>
     </div>
@@ -181,10 +200,15 @@ const KillfeedRow: React.FC<{ event: KillfeedEvent; isExiting: boolean }> = Reac
 KillfeedRow.displayName = 'KillfeedRow';
 
 export const MainKillfeed: React.FC = React.memo(() => {
-  const { killfeedEvents, killfeedClockOffsetMs, overlayFlags } = useStageX();
+  const { killfeedEvents, killfeedClockOffsetMs, overlayFlags, normalizedHud } = useStageX();
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const syncedNow = nowMs + killfeedClockOffsetMs;
+  const showTeamTags = overlayFlags.showKillfeedTeamTags ?? true;
+  const ctTeam = normalizedHud.leftTeam.side === 'CT' ? normalizedHud.leftTeam : normalizedHud.rightTeam;
+  const tTeam = normalizedHud.leftTeam.side === 'T' ? normalizedHud.leftTeam : normalizedHud.rightTeam;
+  const ctTag = (ctTeam.meta?.shortName ?? '').trim();
+  const tTag = (tTeam.meta?.shortName ?? '').trim();
 
   const visibleEvents = useMemo(
     () =>
@@ -232,7 +256,16 @@ export const MainKillfeed: React.FC = React.memo(() => {
         {visibleEvents.map((ev) => {
           const isExiting =
             typeof ev.expiresAtMs === 'number' && ev.expiresAtMs - syncedNow <= KILLFEED_EXIT_MS;
-          return <KillfeedRow key={ev.id} event={ev} isExiting={isExiting} />;
+          return (
+            <KillfeedRow
+              key={ev.id}
+              event={ev}
+              isExiting={isExiting}
+              showTeamTags={showTeamTags}
+              ctTag={ctTag}
+              tTag={tTag}
+            />
+          );
         })}
       </div>
     </HudComponentAnchor>

@@ -7,7 +7,7 @@ export type HotkeyActionId =
   | 'toggleRadar'
   | 'toggleKillfeed'
   | 'toggleLowerThird'
-  | 'toggleAuto1v1'
+  | 'toggleTournamentHeader'
   | 'cutToAir'
   | 'forceSyncObs'
   | 'retriggerAllHud'
@@ -150,12 +150,12 @@ export const HOTKEY_ACTION_DEFS: ReadonlyArray<HotkeyActionDef> = [
     supportsGlobalDesktop: false,
   },
   {
-    id: 'toggleAuto1v1',
-    label: 'Toggle 1v1 Auto-Switch Mode',
-    description: 'Enable or disable automatic transition into the 1v1 clutch layout.',
+    id: 'toggleTournamentHeader',
+    label: 'Toggle Tournament Name / Map Veto',
+    description: 'Immediately switch the top-left header between Tournament Info and Map Veto (or toggle header visibility when no veto maps are configured).',
     category: 'HUD_VISIBILITY',
-    defaultCombo: 'Alt+C',
-    supportsGlobalDesktop: false,
+    defaultCombo: 'Alt+6',
+    supportsGlobalDesktop: true,
   },
   ...(
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const

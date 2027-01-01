@@ -69,9 +69,9 @@ const HOTKEY_ACTION_ZH: Record<HotkeyActionId, { label: string; description: str
     label: '显示 / 隐藏底部字幕条',
     description: '切换底部播报字幕条的显示状态。',
   },
-  toggleAuto1v1: {
-    label: '切换自动 1v1 决胜面板',
-    description: '开启或关闭残局 1v1 自动焦点决胜对阵面板。',
+  toggleTournamentHeader: {
+    label: '切换显示赛事名称 / 地图 BP',
+    description: '在左上角立即切换赛事名称与地图 BP 视图（未配置 BP 时切换赛事名称显示/隐藏）。',
   },
   obsMarkHighlight: {
     label: 'OBS 回放：打点高光起点',

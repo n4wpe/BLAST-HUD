@@ -123,8 +123,8 @@ export function GlobalHotkeyManager({ disabled = false }: GlobalHotkeyManagerPro
       case 'toggleLowerThird':
         patchFlags({ showLowerThird: !(flags.showLowerThird ?? false) });
         break;
-      case 'toggleAuto1v1':
-        patchFlags({ auto1v1Mode: !(flags.auto1v1Mode ?? true) });
+      case 'toggleTournamentHeader':
+        patchFlags({ topLeftHeaderNonce: (flags.topLeftHeaderNonce ?? 0) + 1 });
         break;
       case 'cutToAir':
         window.dispatchEvent(new CustomEvent(STAGEX_HOTKEY_CUT_TO_AIR_EVENT));

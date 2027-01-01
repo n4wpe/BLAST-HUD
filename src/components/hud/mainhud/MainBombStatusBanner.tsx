@@ -41,8 +41,17 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = React.m
     (!demoMode && (c4.state === 'planted' || c4.state === 'defusing'));
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [plantStartMs, setPlantStartMs] = useState<number | null>(null);
   const [previewPlantedAtMs, setPreviewPlantedAtMs] = useState<number | null>(null);
   const [previewDefuseStartMs, setPreviewDefuseStartMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (isPlanting) {
+      setPlantStartMs((prev) => prev ?? Date.now());
+    } else {
+      setPlantStartMs(null);
+    }
+  }, [isPlanting]);
 
   useEffect(() => {
     if (isPlanted) {
@@ -60,14 +69,20 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = React.m
     }
   }, [isDefusingPreview, previewHasKit]);
 
-  const pollIntervalMs = resolveBombPollIntervalMs(isDefusing);
+  const pollIntervalMs = resolveBombPollIntervalMs(isDefusing || isPlanting);
 
   useEffect(() => {
-    if (!isPlanted && !isDefusing) return;
+    if (!isPlanted && !isDefusing && !isPlanting) return;
     setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), pollIntervalMs);
     return () => window.clearInterval(id);
-  }, [isPlanted, isDefusing, pollIntervalMs]);
+  }, [isPlanted, isDefusing, isPlanting, pollIntervalMs]);
+
+  const PLANT_DURATION_MS = 3200;
+  const plantElapsedMs = plantStartMs !== null ? Math.max(0, nowMs - plantStartMs) : 0;
+  const plantProgressPct = isPlantingPreview
+    ? Math.min(100, Math.round(((plantElapsedMs % PLANT_DURATION_MS) / PLANT_DURATION_MS) * 100))
+    : Math.min(100, Math.round((plantElapsedMs / PLANT_DURATION_MS) * 100));
 
   const tSlot: 'left' | 'right' = normalizedHud.leftTeam.side === 'T' ? 'left' : 'right';
   const ctSlot: 'left' | 'right' = normalizedHud.leftTeam.side === 'CT' ? 'left' : 'right';
@@ -128,8 +143,12 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = React.m
   const showPlantedStrip = roundWinActiveSide !== tSlot && !isPlanting && isPlanted;
   const showDefusing = roundWinActiveSide !== ctSlot && isDefusing;
 
-  const plantingLatch = usePresenceLatch<{ planterName: string; leftOffset: number }>(
-    showPlanting ? { planterName, leftOffset: tLeftOffset } : null,
+  const plantingLatch = usePresenceLatch<{
+    planterName: string;
+    leftOffset: number;
+    pct: number;
+  }>(
+    showPlanting ? { planterName, leftOffset: tLeftOffset, pct: plantProgressPct } : null,
     220,
   );
   const plantedStripLatch = usePresenceLatch<{
@@ -187,22 +206,32 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = React.m
               plantingLatch.isExiting ? 'animate-mainhud-strip-exit' : 'animate-mainhud-strip-wipe'
             } absolute top-0 flex flex-col overflow-hidden`}
           >
-            {/* Top 30px progress bar track */}
+            {/* Top 30px progress bar track with percentage */}
             <div
               style={{
                 height: `${MAINHUD_GEOMETRY.bombTimerHeight}px`,
                 backgroundColor: 'rgba(0, 0, 0, 0.25)',
                 borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
               }}
-              className="relative w-full shrink-0 overflow-hidden"
+              className="relative flex w-full shrink-0 items-center justify-center overflow-hidden"
             >
               <div
                 style={{
                   backgroundColor: MAINHUD_COLORS.t,
                   borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
+                  transform: `scaleX(${plantingLatch.value.pct / 100})`,
+                  transformOrigin: 'left center',
+                  transition: `transform ${pollIntervalMs}ms linear`,
                 }}
-                className="animate-mainhud-plant-fill absolute inset-0"
+                className="absolute inset-0"
               />
+              <span
+                data-testid="mainhud-plant-pct"
+                style={{ ...MAINHUD_TEXT_STYLE, fontSize: '16px', lineHeight: 1 }}
+                className="relative z-10 font-extrabold text-white"
+              >
+                {plantingLatch.value.pct}%
+              </span>
             </div>
             <div className="flex flex-1 flex-col items-center justify-center gap-[8px] px-4 pb-2">
               <span

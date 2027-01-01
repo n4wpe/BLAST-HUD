@@ -1,9 +1,5 @@
 import React, { createContext, useContext } from 'react';
 import type { VerticalRailTransitionKind } from '../../utils/stagexLogic';
-import {
-  INACTIVE_CLUTCH_1V1_LATCH,
-  type Clutch1v1LatchState,
-} from '../../utils/clutchLayoutLogic';
 
 interface HudTransitionContextValue {
   embedded: boolean;
@@ -58,13 +54,8 @@ export interface HudDemoPreviewContextValue {
   setDemoFocusedSteamId: (steamId64: string | null) => void;
   demoFlashValue: number;
   setDemoFlashValue: (val: number) => void;
-  demo1v1Enabled: boolean;
-  setDemo1v1Enabled: (enabled: boolean) => void;
-  demo1v1CamsEnabled: boolean;
-  setDemo1v1CamsEnabled: (enabled: boolean) => void;
   demoUrgentTimerEnabled: boolean;
   setDemoUrgentTimerEnabled: (enabled: boolean) => void;
-  clutch1v1Latch: Clutch1v1LatchState;
   isObsMode: boolean;
   isOverlayMode: boolean;
 }
@@ -82,13 +73,8 @@ const HudDemoPreviewContext = createContext<HudDemoPreviewContextValue>({
   setDemoFocusedSteamId: () => {},
   demoFlashValue: 0,
   setDemoFlashValue: () => {},
-  demo1v1Enabled: false,
-  setDemo1v1Enabled: () => {},
-  demo1v1CamsEnabled: true,
-  setDemo1v1CamsEnabled: () => {},
   demoUrgentTimerEnabled: false,
   setDemoUrgentTimerEnabled: () => {},
-  clutch1v1Latch: INACTIVE_CLUTCH_1V1_LATCH,
   isObsMode: false,
   isOverlayMode: false,
 });

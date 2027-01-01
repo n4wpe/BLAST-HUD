@@ -5,7 +5,7 @@ import { HudComponentAnchor } from '../HudComponentAnchor';
 import { MAINHUD_COLORS, MAINHUD_GEOMETRY } from './palette';
 
 export const MainSponsorCard: React.FC = React.memo(() => {
-  const { branding } = useStageX();
+  const { branding, overlayFlags } = useStageX();
 
   const activeSponsors = useMemo(() => {
     const validRotation = (branding.sponsorLogos ?? []).filter(
@@ -45,6 +45,10 @@ export const MainSponsorCard: React.FC = React.memo(() => {
     }, intervalMs);
     return () => window.clearInterval(id);
   }, [validSponsors.length, branding.sponsorRotationIntervalMs]);
+
+  if ((overlayFlags.showSponsor ?? true) === false) {
+    return null;
+  }
 
   const currentSponsor = validSponsors[activeIndex % Math.max(1, validSponsors.length)] ?? null;
   const sponsorFilter = getLogoColorFilter(branding.sponsorLogoColorMode);

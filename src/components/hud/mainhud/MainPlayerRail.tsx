@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { TeamSide } from '../../../types/stagex';
+import { useStageX } from '../../../context/StageXContext';
+import type { PlayerAvatarFallbackMode, SidebarLayoutStyle, TeamMetadata, TeamSide } from '../../../types/stagex';
 import type { NormalizedPlayer } from '../../../utils/gsiDataHandler';
+import { getLogoColorFilter, resolveTeamLogoBgColor } from '../../../utils/logoColorMode';
 import {
   resolvePlayerUtilityLoadout,
+  resolvePlayerZeusState,
   resolveSidebarGrenadeActiveState,
   resolveSidebarWeaponSlots,
 } from '../../../utils/sidebarWeapons';
@@ -25,6 +28,7 @@ import {
 export interface MainPlayerRailProps {
   players: NormalizedPlayer[];
   side: TeamSide;
+  teamMeta?: TeamMetadata | null;
   align: 'left' | 'right';
   isFreezetime: boolean;
   highlightMode?: boolean;
@@ -37,12 +41,26 @@ const DAMAGE_FLASH_DURATION_MS = 1400;
 const MainPlayerCard: React.FC<{
   player: NormalizedPlayer;
   side: TeamSide;
+  teamMeta?: TeamMetadata | null;
   align: 'left' | 'right';
   isFreezetime: boolean;
   highlightMode: boolean;
+  sidebarStyle: SidebarLayoutStyle;
+  avatarFallback: PlayerAvatarFallbackMode;
   onSelectPlayer: (steamId64: string) => void;
-}> = React.memo(({ player, side, align, isFreezetime, highlightMode, onSelectPlayer }) => {
+}> = React.memo(({
+  player,
+  side,
+  teamMeta,
+  align,
+  isFreezetime,
+  highlightMode,
+  sidebarStyle,
+  avatarFallback,
+  onSelectPlayer,
+}) => {
   const isLeft = align === 'left';
+  const isCompact = sidebarStyle === 'COMPACT';
   const isCt = side === 'CT';
   const sideColor = resolveSideHex(side);
   const hpPercent = player.isAlive ? Math.max(0, Math.min(100, player.hp)) : 0;
@@ -115,6 +133,11 @@ const MainPlayerCard: React.FC<{
     player.weapons,
     player.activeWeapon,
   );
+  const zeusState = resolvePlayerZeusState(player.weapons, player.activeWeapon);
+  const displayPrimaryWeapon = row1Weapon ?? (zeusState.hasZeus ? 'zeusx27' : null);
+  const displayPrimaryActive = row1Weapon ? row1Active : zeusState.isZeusActive;
+  const showSecondaryZeus = Boolean(row1Weapon && zeusState.hasZeus);
+
   const utilityLoadout = resolvePlayerUtilityLoadout(player.utility, player.weapons);
   const grenadeActive = resolveSidebarGrenadeActiveState(player.activeWeapon);
   const hasObjective = (isCt && player.hasDefuseKit) || (!isCt && player.hasBomb);
@@ -150,14 +173,52 @@ const MainPlayerCard: React.FC<{
     ? `linear-gradient(270deg, ${MAINHUD_COLORS.deadStripFade} 0%, ${MAINHUD_COLORS.deadStripEdge} 100%)`
     : `linear-gradient(90deg, ${MAINHUD_COLORS.deadStripFade} 0%, ${MAINHUD_COLORS.deadStripEdge} 100%)`;
 
-  const cardWidth = player.isAlive
-    ? MAINHUD_GEOMETRY.cardAliveWidth
-    : MAINHUD_GEOMETRY.cardDeadWidth;
+  const compactDeltaPx = isCompact ? 86 : 0;
+  const contentInsetPx = isCompact ? 16 : 105;
+  const cardWidth =
+    (player.isAlive ? MAINHUD_GEOMETRY.cardAliveWidth : MAINHUD_GEOMETRY.cardDeadWidth) -
+    compactDeltaPx;
 
   const showArmorBadge = player.isAlive && player.armor > 0;
+  const teamLogoBgColor = resolveTeamLogoBgColor(teamMeta, sideColor);
+  const teamLogoFilter = getLogoColorFilter(teamMeta?.logoColorMode);
 
   return (
     <div className="relative shrink-0">
+      {/* Observer slot number matching minimap code & team health bar color */}
+      <div
+        data-testid={`player-slot-${player.steamId64}`}
+        data-slot={player.hotkeyLabel}
+        data-slot-color={player.isAlive ? sideColor : MAINHUD_COLORS.deadStripEdge}
+        style={{
+          ...MAINHUD_TEXT_STYLE,
+          top: 0,
+          width: `${MAINHUD_GEOMETRY.cardTopStripHeight}px`,
+          height: `${MAINHUD_GEOMETRY.cardTopStripHeight}px`,
+          borderRadius: `${MAINHUD_GEOMETRY.sideBadgeRadius}px`,
+          backgroundColor: player.isAlive ? sideColor : MAINHUD_COLORS.deadStripEdge,
+          opacity: player.isAlive ? 1 : 0.7,
+          outline: player.isSpectated && player.isAlive ? `2px solid ${MAINHUD_COLORS.white}` : 'none',
+          outlineOffset: '1px',
+          transition: 'opacity 320ms ease, background-color 220ms ease',
+          ...(isLeft
+            ? { left: `-${MAINHUD_GEOMETRY.cardTopStripHeight + 5}px` }
+            : { right: `-${MAINHUD_GEOMETRY.cardTopStripHeight + 5}px` }),
+        }}
+        className="pointer-events-none absolute z-20 flex items-center justify-center select-none"
+      >
+        <span
+          style={{
+            ...MAINHUD_TEXT_STYLE,
+            fontSize: '14px',
+            lineHeight: 1,
+          }}
+          className="font-extrabold text-white"
+        >
+          {player.hotkeyLabel}
+        </span>
+      </div>
+
       <button
         type="button"
         onClick={() => onSelectPlayer(player.steamId64)}
@@ -222,54 +283,62 @@ const MainPlayerCard: React.FC<{
         )}
       </div>
 
-      {/* Player Avatar (81x83 at outer edge + 11px, top 2px) with flashed & taking-damage states */}
-      <div
-        style={{
-          top: '2px',
-          width: `${MAINHUD_GEOMETRY.cardAvatarWidth}px`,
-          height: `${MAINHUD_GEOMETRY.cardAvatarHeight}px`,
-          filter: player.isAlive ? 'none' : 'grayscale(1)',
-          ...(isLeft ? { left: '11px' } : { right: '11px' }),
-        }}
-        className="pointer-events-none absolute z-10 overflow-hidden"
-      >
-        <PlayerAvatar
-          avatarUrl={player.avatarUrl}
-          alt={player.alias}
-          className="h-full w-full bg-transparent"
-          iconClassName="h-[72%] w-[72%] text-white/30"
-          cropMode="headchest"
-          cropWidthPx={MAINHUD_GEOMETRY.cardAvatarWidth}
-          cropHeightPx={MAINHUD_GEOMETRY.cardAvatarHeight}
-          damageOverlayColor={showDamageState ? MAINHUD_COLORS.damageOverlay : null}
-          damageOverlayTestId={`player-damage-overlay-${player.steamId64}`}
-          flashOverlayOpacity={
-            flashOpacity > 0 ? Math.min(0.86, Math.max(0.28, flashOpacity * 0.9)) : 0
-          }
-          flashOverlayTestId={`player-flash-overlay-${player.steamId64}`}
-        />
+      {/* Player Avatar (hidden in COMPACT sidebar style) with flashed & taking-damage states */}
+      {!isCompact && (
+        <div
+          data-testid={`player-avatar-slot-${player.steamId64}`}
+          style={{
+            top: '2px',
+            width: `${MAINHUD_GEOMETRY.cardAvatarWidth}px`,
+            height: `${MAINHUD_GEOMETRY.cardAvatarHeight}px`,
+            filter: player.isAlive ? 'none' : 'grayscale(1)',
+            ...(isLeft ? { left: '11px' } : { right: '11px' }),
+          }}
+          className="pointer-events-none absolute z-10 overflow-hidden"
+        >
+          <PlayerAvatar
+            avatarUrl={player.avatarUrl}
+            alt={player.alias}
+            className="h-full w-full bg-transparent"
+            iconClassName="h-[72%] w-[72%] text-white/30"
+            fallbackMode={avatarFallback}
+            teamLogoUrl={teamMeta?.logoUrl}
+            teamLogoBgColor={teamLogoBgColor}
+            teamLogoFilter={teamLogoFilter}
+            teamShortName={teamMeta?.shortName}
+            cropMode="headchest"
+            cropWidthPx={MAINHUD_GEOMETRY.cardAvatarWidth}
+            cropHeightPx={MAINHUD_GEOMETRY.cardAvatarHeight}
+            damageOverlayColor={showDamageState ? MAINHUD_COLORS.damageOverlay : null}
+            damageOverlayTestId={`player-damage-overlay-${player.steamId64}`}
+            flashOverlayOpacity={
+              flashOpacity > 0 ? Math.min(0.86, Math.max(0.28, flashOpacity * 0.9)) : 0
+            }
+            flashOverlayTestId={`player-flash-overlay-${player.steamId64}`}
+          />
 
-        {/* Unmasked centered -XX damage readout over tinted silhouette */}
-        {showDamageState && (
-          <div
-            data-testid={`player-damage-label-${player.steamId64}`}
-            className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
-          >
-            <span
-              style={{
-                ...MAINHUD_TEXT_STYLE,
-                fontSize: '34px',
-                fontWeight: 800,
-                lineHeight: 1,
-                textShadow: '0 2px 6px rgba(0, 0, 0, 0.45)',
-              }}
-              className="text-white"
+          {/* Unmasked centered -XX damage readout over tinted silhouette */}
+          {showDamageState && (
+            <div
+              data-testid={`player-damage-label-${player.steamId64}`}
+              className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
             >
-              -{recentDamage}
-            </span>
-          </div>
-        )}
-      </div>
+              <span
+                style={{
+                  ...MAINHUD_TEXT_STYLE,
+                  fontSize: '34px',
+                  fontWeight: 800,
+                  lineHeight: 1,
+                  textShadow: '0 2px 6px rgba(0, 0, 0, 0.45)',
+                }}
+                className="text-white"
+              >
+                -{recentDamage}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Name + HP inside top 24px strip */}
       <div
@@ -284,7 +353,7 @@ const MainPlayerCard: React.FC<{
             maxWidth: player.isAlive ? '175px' : '118px',
             fontSize: '19px',
             lineHeight: 1,
-            ...(isLeft ? { left: '105px' } : { right: '105px' }),
+            ...(isLeft ? { left: `${contentInsetPx}px` } : { right: `${contentInsetPx}px` }),
           }}
           className="absolute flex items-center truncate font-extrabold text-white"
         >
@@ -314,7 +383,7 @@ const MainPlayerCard: React.FC<{
         <div
           style={{
             top: '36px',
-            ...(isLeft ? { left: '105px' } : { right: '105px' }),
+            ...(isLeft ? { left: `${contentInsetPx}px` } : { right: `${contentInsetPx}px` }),
           }}
           className={`pointer-events-none absolute z-20 flex items-center gap-[10px] ${
             isLeft ? 'flex-row' : 'flex-row-reverse'
@@ -358,7 +427,7 @@ const MainPlayerCard: React.FC<{
       <div
         style={{
           top: '62px',
-          ...(isLeft ? { left: '105px' } : { right: '105px' }),
+          ...(isLeft ? { left: `${contentInsetPx}px` } : { right: `${contentInsetPx}px` }),
         }}
         className="pointer-events-none absolute z-20 flex flex-row items-center"
       >
@@ -384,8 +453,8 @@ const MainPlayerCard: React.FC<{
         </span>
       </div>
 
-      {/* Alive-only Primary Weapon (96x29) */}
-      {player.isAlive && row1Weapon && (
+      {/* Alive-only Primary Weapon (96x29) — falls back to Zeus x27 when carrying Zeus without primary/pistol */}
+      {player.isAlive && displayPrimaryWeapon && (
         <div
           style={{
             top: '29px',
@@ -398,12 +467,43 @@ const MainPlayerCard: React.FC<{
           }`}
         >
           <UploadedWeaponIcon
-            weaponKey={row1Weapon}
-            isActive={row1Active}
+            weaponKey={displayPrimaryWeapon}
+            isActive={displayPrimaryActive}
             flipHorizontal={!isLeft}
             style={{
               maxWidth: '96px',
               maxHeight: '28px',
+              width: 'auto',
+              height: 'auto',
+              objectFit: 'contain',
+              display: 'block',
+            }}
+          />
+        </div>
+      )}
+
+      {/* Alive-only Zeus x27 badge when player also carries a primary/pistol */}
+      {player.isAlive && showSecondaryZeus && (
+        <div
+          data-testid={`player-zeus-${player.steamId64}`}
+          style={{
+            top: '60px',
+            width: '20px',
+            height: '18px',
+            ...(isLeft
+              ? { right: hasObjective ? '114px' : '90px' }
+              : { left: hasObjective ? '114px' : '90px' }),
+          }}
+          className="pointer-events-none absolute z-20 flex items-center justify-center"
+        >
+          <UploadedWeaponIcon
+            weaponKey="zeusx27"
+            isActive={zeusState.isZeusActive}
+            flipHorizontal={!isLeft}
+            tintColor={MAINHUD_COLORS.white}
+            style={{
+              maxWidth: '20px',
+              maxHeight: '17px',
               width: 'auto',
               height: 'auto',
               objectFit: 'contain',
@@ -420,7 +520,7 @@ const MainPlayerCard: React.FC<{
             top: '60px',
             width: '15px',
             height: '18px',
-            ...(isLeft ? { left: '251px' } : { right: '251px' }),
+            ...(isLeft ? { right: '92px' } : { left: '92px' }),
           }}
           className="pointer-events-none absolute z-20 flex items-center justify-center"
         >
@@ -498,17 +598,28 @@ MainPlayerCard.displayName = 'MainPlayerCard';
 export const MainPlayerRail: React.FC<MainPlayerRailProps> = React.memo(({
   players,
   side,
+  teamMeta,
   align,
   isFreezetime,
   highlightMode = false,
   onSelectPlayer,
 }) => {
+  const { overlayFlags } = useStageX();
+  if ((overlayFlags.showPlayerCards ?? true) === false) {
+    return null;
+  }
+
+  const sidebarStyle: SidebarLayoutStyle =
+    overlayFlags.sidebarStyle === 'COMPACT' ? 'COMPACT' : 'STANDARD';
+  const avatarFallback: PlayerAvatarFallbackMode =
+    overlayFlags.playerAvatarFallback === 'TEAM_LOGO' ? 'TEAM_LOGO' : 'SILHOUETTE';
   const isLeft = align === 'left';
 
   return (
     <HudComponentAnchor anchor={isLeft ? 'bottom-left' : 'bottom-right'} zIndex={20}>
       <div
         data-testid={`mainhud-rail-${align}`}
+        data-sidebar-style={sidebarStyle}
         style={{
           bottom: `${MAINHUD_GEOMETRY.railBottom}px`,
           gap: `${MAINHUD_GEOMETRY.cardGap}px`,
@@ -525,9 +636,12 @@ export const MainPlayerRail: React.FC<MainPlayerRailProps> = React.memo(({
             key={player.steamId64}
             player={player}
             side={side}
+            teamMeta={teamMeta}
             align={align}
             isFreezetime={isFreezetime}
             highlightMode={highlightMode}
+            sidebarStyle={sidebarStyle}
+            avatarFallback={avatarFallback}
             onSelectPlayer={onSelectPlayer}
           />
         ))}

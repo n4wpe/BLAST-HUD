@@ -1249,6 +1249,8 @@ export interface OverlayFlags {
   showPlayerCards?: boolean;
   showFocusedPlayer?: boolean;
   showTopRightPanel?: boolean;
+  showSponsor?: boolean;
+  topLeftHeaderNonce?: number;
   showKillfeed?: boolean;
   showKillfeedTeamTags?: boolean;
   showOverlayDemoSpeed?: boolean;

@@ -514,6 +514,7 @@ export function MatchOverlaysTab() {
                 { key: 'showFocusedPlayer' as const, triggerId: 'FOCUSED_PLAYER' as const, label: ui.match.hudElements.focusedPlayer, defaultOn: true },
                 { key: 'showRadar' as const, triggerId: 'RADAR' as const, label: ui.match.hudElements.radar, defaultOn: true },
                 { key: 'showTopRightPanel' as const, triggerId: 'TOP_RIGHT' as const, label: ui.match.hudElements.topRight, defaultOn: true },
+                { key: 'showSponsor' as const, triggerId: 'TOP_RIGHT' as const, label: tr('Sponsor Card', '赞助商卡片'), defaultOn: true },
                 { key: 'showKillfeed' as const, triggerId: 'KILLFEED' as const, label: ui.match.hudElements.killfeed, defaultOn: true },
                 { key: 'showRoundHistory' as const, triggerId: 'SCOREBOARD' as const, label: ui.match.hudElements.roundHistory, defaultOn: false },
                 { key: 'showLowerThird' as const, triggerId: 'LOWER_THIRD' as const, label: ui.match.hudElements.lowerThird, defaultOn: false },

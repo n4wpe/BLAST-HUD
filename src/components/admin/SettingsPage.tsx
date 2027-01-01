@@ -60,12 +60,14 @@ import {
 } from '../shared/AdminSubNav';
 import { GsiDiagnosticConsole } from './GsiDiagnosticConsole';
 import { GsiSetupTab } from './GsiSetupTab';
+import { HotkeysSettingsPanel } from './HotkeysSettingsPanel';
 import { HudDisplayOptionsPanel } from './HudDisplayOptionsPanel';
 
-type SettingsSectionId = 'general' | 'gsi' | 'killfeed' | 'diagnostics';
+type SettingsSectionId = 'general' | 'hotkeys' | 'gsi' | 'killfeed' | 'diagnostics';
 
 const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = [
   'general',
+  'hotkeys',
   'gsi',
   'killfeed',
   'diagnostics',
@@ -84,8 +86,6 @@ interface HudDisplayDraft {
   minimapMode: 'CUSTOM' | 'CUTOUT';
   radarAutoZoom: boolean;
   radarAutoZoomMax: number;
-  scoreboardNoTagMode: boolean;
-  auto1v1Mode: boolean;
   showKillfeedTeamTags: boolean;
   showOverlayDemoSpeed: boolean;
   showOverlayObsCompanion: boolean;
@@ -132,8 +132,6 @@ function pickHudDisplayDraft(flags: OverlayFlags): HudDisplayDraft {
       typeof flags.radarAutoZoomMax === 'number' && Number.isFinite(flags.radarAutoZoomMax)
         ? flags.radarAutoZoomMax
         : 1.85,
-    scoreboardNoTagMode: Boolean(flags.scoreboardNoTagMode),
-    auto1v1Mode: flags.auto1v1Mode ?? true,
     showKillfeedTeamTags: flags.showKillfeedTeamTags ?? true,
     showOverlayDemoSpeed: flags.showOverlayDemoSpeed ?? true,
     showOverlayObsCompanion: flags.showOverlayObsCompanion ?? true,
@@ -322,8 +320,6 @@ export function SettingsPage({ onRegisterUnsavedGuard }: SettingsPageProps) {
     overlayFlags.minimapMode,
     overlayFlags.radarAutoZoom,
     overlayFlags.radarAutoZoomMax,
-    overlayFlags.scoreboardNoTagMode,
-    overlayFlags.auto1v1Mode,
     overlayFlags.showKillfeedTeamTags,
     overlayFlags.showOverlayDemoSpeed,
     overlayFlags.showOverlayObsCompanion,
@@ -1129,6 +1125,7 @@ export function SettingsPage({ onRegisterUnsavedGuard }: SettingsPageProps) {
 
   const navItems: ReadonlyArray<AdminSubNavItem<SettingsSectionId>> = [
     { id: 'general', label: ui.settings.tabs.general, icon: SlidersHorizontal },
+    { id: 'hotkeys', label: uiLanguage === 'zh' ? '快捷键' : 'Hotkeys', icon: Keyboard },
     { id: 'gsi', label: ui.settings.tabs.gsi, icon: Wrench },
     { id: 'killfeed', label: ui.settings.tabs.killfeed, icon: Radio },
     { id: 'diagnostics', label: ui.settings.tabs.diagnostics, icon: Activity },
@@ -1677,6 +1674,13 @@ export function SettingsPage({ onRegisterUnsavedGuard }: SettingsPageProps) {
                 </div>
               </section>
             </div>
+          </div>
+        )}
+
+        {/* TAB: KEYBOARD HOTKEYS */}
+        {activeSection === 'hotkeys' && (
+          <div data-testid="settings-section-hotkeys" className="space-y-4">
+            <HotkeysSettingsPanel />
           </div>
         )}
 

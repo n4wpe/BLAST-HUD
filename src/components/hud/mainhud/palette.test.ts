@@ -35,6 +35,8 @@ import {
 import { sanitizeHudMode } from '../../../utils/stagexLogic';
 import { computeHeadshotAvatarImgStyle } from '../../../utils/avatarFraming';
 import { normalizeVetoMapKey } from '../../../utils/mapVetoLogic';
+import { getVpkIconUrl } from '../../../utils/vpkIcons';
+import { DEFAULT_HOTKEYS, HOTKEY_ACTION_IDS } from '../../../utils/hotkeys';
 
 test('MAINHUD palette and geometry match updated SVG specs', () => {
   assert.equal(MAINHUD_COLORS.surface, '#211739');
@@ -498,7 +500,8 @@ test('resolveFreezetimePanelKind respects explicit previews, replay mode, and ce
   assert.equal(resolveFreezetimePanelKind({ ...base, testFreezetimePanel: 'OPENER_EFFICIENCY' }), 'OPENER_EFFICIENCY');
   assert.equal(resolveFreezetimePanelKind({ ...base, testFreezetimePanel: 'TEAM_SCOREBOARD' }), 'TEAM_SCOREBOARD');
   assert.equal(resolveFreezetimePanelKind({ ...base, testFreezetimePanel: 'TOP_OF_SCOREBOARD' }), 'TOP_OF_SCOREBOARD');
-  assert.equal(resolveFreezetimePanelKind({ ...base, showRoundHistory: true }), 'ROUND_HISTORY');
+  assert.equal(resolveFreezetimePanelKind({ ...base, showRoundHistory: true, isFreezetime: true }), 'ROUND_HISTORY');
+  assert.equal(resolveFreezetimePanelKind({ ...base, showRoundHistory: true, isFreezetime: false }), 'NONE');
   assert.equal(resolveFreezetimePanelKind({ ...base, showRoundHistory: true, bombState: 'planted' }), 'NONE');
   assert.equal(resolveFreezetimePanelKind({ ...base, showRoundHistory: true, roundWinActiveSide: 'left' }), 'NONE');
   assert.equal(resolveFreezetimePanelKind({ ...base, isReplayMode: true, testFreezetimePanel: 'TEAM_SCOREBOARD' }), 'NONE');
@@ -520,6 +523,16 @@ test('resolveBombPollIntervalMs throttles planted progress polling while keeping
   assert.equal(resolveBombPollIntervalMs(false), 250);
   assert.equal(resolveBombPollIntervalMs(true), 80);
 });
+
+test('M249 resolves to dedicated PNG icon and hotkeys replace 1v1 with tournament header toggle', () => {
+  assert.equal(getVpkIconUrl('weapon_m249'), '/icons/m249.png');
+  assert.equal(getVpkIconUrl('m249'), '/icons/m249.png');
+  assert.equal(DEFAULT_HOTKEYS.swapSides, 'Alt+Y');
+  assert.equal(DEFAULT_HOTKEYS.toggleTournamentHeader, 'Alt+6');
+  assert.equal(HOTKEY_ACTION_IDS.includes('toggleTournamentHeader'), true);
+  assert.equal((HOTKEY_ACTION_IDS as readonly string[]).includes('toggleAuto1v1'), false);
+});
+
 
 
 

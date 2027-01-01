@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  Clapperboard,
   HelpCircle,
   Layers,
+  Loader2,
   Monitor,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
+  Rocket,
   Settings,
   Shield,
   Swords,
@@ -15,7 +18,9 @@ import {
   Users,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useSmartObserver } from '../../context/SmartObserverContext';
 import { useStageX } from '../../context/StageXContext';
+import { launchHlaeForGame } from '../../services/hlaeClient';
 import type { GsiGameSource, HudPreviewBackdrop, SocketStatus } from '../../types/stagex';
 import { computeGsiConnectionStatus } from '../../utils/stagexLogic';
 import { SetupGuideModal } from './SetupGuideModal';
@@ -28,6 +33,7 @@ export type StageXRoute =
   | '/players'
   | '/minimap'
   | '/copilot'
+  | '/hlae'
   | '/settings';
 
 interface TopSwitcherBarProps {
@@ -42,7 +48,7 @@ const SIDEBAR_COLLAPSE_STORAGE_KEY = 'stagex:sidebarCollapsed';
 const SIDEBAR_NAV_TABS: Array<{
   route: StageXRoute;
   group: 'broadcast' | 'match' | 'system';
-  navKey: 'hud' | 'live' | 'match' | 'teams' | 'players' | 'settings';
+  navKey: 'hud' | 'live' | 'match' | 'teams' | 'players' | 'hlae' | 'settings';
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { route: '/hud', group: 'broadcast', navKey: 'hud', icon: Tv },
@@ -50,6 +56,7 @@ const SIDEBAR_NAV_TABS: Array<{
   { route: '/match', group: 'match', navKey: 'match', icon: Swords },
   { route: '/teams', group: 'match', navKey: 'teams', icon: Shield },
   { route: '/players', group: 'match', navKey: 'players', icon: Users },
+  { route: '/hlae', group: 'system', navKey: 'hlae', icon: Clapperboard },
   { route: '/settings', group: 'system', navKey: 'settings', icon: Settings },
 ];
 
@@ -148,9 +155,11 @@ export function TopSwitcherBar({
     resetAllToDefaults,
     hudMode,
     setHudMode,
+    preferredCsVersion,
   } = useStageX();
+  const { effectiveEndpointUrl, commandToken } = useSmartObserver();
 
-  const { ui, format } = useLanguage();
+  const { ui, format, uiLanguage } = useLanguage();
   const isDesktop = typeof window !== 'undefined' && Boolean(window.stagexDesktop?.isDesktop);
 
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
@@ -162,6 +171,7 @@ export function TopSwitcherBar({
     }
   });
   const [setupOpen, setSetupOpen] = useState(false);
+  const [isLaunchingGame, setIsLaunchingGame] = useState(false);
   const [isForcingObsSync, setIsForcingObsSync] = useState(false);
   const [confirmClearAllDb, setConfirmClearAllDb] = useState(false);
   const [isClearingAllDb, setIsClearingAllDb] = useState(false);
@@ -225,6 +235,37 @@ export function TopSwitcherBar({
       }
       return next;
     });
+  };
+
+  const handleSpotlightLaunchGame = async () => {
+    if (isLaunchingGame) return;
+    setIsLaunchingGame(true);
+    const targetGame = preferredCsVersion === 'CSGO_LEGACY' ? 'CSGO_LEGACY' : 'CS2';
+    try {
+      const res = await launchHlaeForGame(targetGame, {
+        endpointUrl: effectiveEndpointUrl,
+        token: commandToken,
+      });
+      if (res.ok) {
+        setDbFeedback({
+          kind: 'ok',
+          text:
+            uiLanguage === 'zh'
+              ? `已通过 HLAE 启动 ${targetGame === 'CSGO_LEGACY' ? 'CS:GO' : 'CS2'}`
+              : `Launched ${targetGame === 'CSGO_LEGACY' ? 'CS:GO' : 'CS2'} via HLAE`,
+        });
+      } else {
+        setDbFeedback({
+          kind: 'err',
+          text:
+            res.error ||
+            (uiLanguage === 'zh' ? '请先在 HLAE 页面配置路径' : 'Configure HLAE paths first'),
+        });
+        onNavigate('/hlae');
+      }
+    } finally {
+      setIsLaunchingGame(false);
+    }
   };
 
   const handleForceSyncObs = async () => {
@@ -346,6 +387,31 @@ export function TopSwitcherBar({
               <PanelLeftClose className="w-3.5 h-3.5" />
             </button>
           )}
+        </div>
+
+        {/* Spotlight Launch Game CTA */}
+        <div className="shrink-0 px-2 pt-2.5 pb-1.5 border-b border-slate-100">
+          <button
+            type="button"
+            data-testid="spotlight-launch-game-btn"
+            disabled={isLaunchingGame}
+            onClick={() => void handleSpotlightLaunchGame()}
+            title={uiLanguage === 'zh' ? '通过 HLAE 启动游戏' : 'Launch Game via HLAE'}
+            className={`w-full flex items-center justify-center rounded-lg bg-gradient-to-r from-[#0284C7] to-[#0EA5E9] hover:from-[#0369A1] hover:to-[#0284C7] text-white font-semibold shadow-sm transition-all cursor-pointer disabled:opacity-60 ${
+              isCollapsed ? 'p-2' : 'gap-2 px-3 py-2'
+            }`}
+          >
+            {isLaunchingGame ? (
+              <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+            ) : (
+              <Rocket className="w-4 h-4 shrink-0" />
+            )}
+            {!isCollapsed && (
+              <span className="text-xs font-bold tracking-tight whitespace-nowrap">
+                {uiLanguage === 'zh' ? '启动游戏' : 'Launch Game'}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Primary Navigation */}

@@ -8,6 +8,7 @@ import {
   resolveSidebarGrenadeActiveState,
 } from '../../../utils/sidebarWeapons';
 import { resolveVpkIconFilename } from '../../../utils/vpkIcons';
+import { getLogoColorFilter } from '../../../utils/logoColorMode';
 import { HudSvgMaskIcon } from '../../shared/KdaBroadcastIcons';
 import { UploadedWeaponIcon } from '../../shared/UploadedWeaponIcon';
 import { HudComponentAnchor } from '../HudComponentAnchor';
@@ -52,14 +53,15 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = React.memo(({
   embedded,
   bottomOffsetPx = MAINHUD_GEOMETRY.focusBottom,
 }) => {
-  const { normalizedHud } = useStageX();
+  const { normalizedHud, overlayFlags } = useStageX();
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [isVdoCamActive, setIsVdoCamActive] = useState(false);
   const prevSteamIdRef = useRef<string | null>(player?.steamId64 ?? null);
   const [hasSwappedPlayer, setHasSwappedPlayer] = useState(false);
 
+  const showFocusedCard = (overlayFlags.showFocusedPlayer ?? true) !== false;
   const focusLatch = usePresenceLatch<NormalizedPlayer>(
-    player && !isFreezetime ? player : null,
+    showFocusedCard && player && !isFreezetime ? player : null,
     200,
   );
   const activePlayer = focusLatch.value;
@@ -374,7 +376,39 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = React.memo(({
                 hasSwappedPlayer ? 'animate-mainhud-focus-swap' : ''
               }`}
             />
-          ) : null}
+          ) : !isVdoCamActive ? (() => {
+            const fallbackMode = overlayFlags.focusedPlaceholderFallback ?? 'SILHOUETTE';
+            if (fallbackMode === 'TRANSPARENT') return null;
+            const teamMeta =
+              normalizedHud.leftTeam.side === renderPlayer.teamSide
+                ? normalizedHud.leftTeam.meta
+                : normalizedHud.rightTeam.meta;
+            if (fallbackMode === 'TEAM_LOGO' && teamMeta?.logoUrl) {
+              const logoFilter = getLogoColorFilter(teamMeta.logoColorMode);
+              return (
+                <div className="flex h-full w-full items-center justify-center pb-[56px]">
+                  <img
+                    src={teamMeta.logoUrl}
+                    alt={teamMeta.shortName || renderPlayer.alias}
+                    style={logoFilter ? { filter: logoFilter } : undefined}
+                    className="h-[92px] w-[92px] bg-transparent object-contain opacity-90"
+                  />
+                </div>
+              );
+            }
+            return (
+              <div className="flex h-full w-full items-end justify-center pb-[12px]">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  className="h-[155px] w-[155px] text-white/25"
+                >
+                  <path d="M12 12a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Zm0 2c-3.87 0-7 2.24-7 5v1.25c0 .41.34.75.75.75h12.5c.41 0 .75-.34.75-.75V19c0-2.76-3.13-5-7-5Z" />
+                </svg>
+              </div>
+            );
+          })() : null}
 
           {flashOpacity > 0 && isVdoCamActive && (
             <div
