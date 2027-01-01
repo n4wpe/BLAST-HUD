@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { PlayerAvatarFallbackMode } from '../../types/stagex';
 import {
   analyzeLoadedAvatarImage,
+  computeFocusedAvatarImgStyle,
   computeHeadshotAvatarImgStyle,
   type AvatarFramingAnalysis,
 } from '../../utils/avatarFraming';
@@ -103,9 +104,13 @@ interface PlayerAvatarProps {
   teamShortName?: string | null;
   logoClassName?: string;
   tagClassName?: string;
-  cropMode?: 'cover' | 'headshot';
+  cropMode?: 'cover' | 'headshot' | 'headchest';
   cropWidthPx?: number;
   cropHeightPx?: number;
+  damageOverlayColor?: string | null;
+  damageOverlayTestId?: string;
+  flashOverlayOpacity?: number;
+  flashOverlayTestId?: string;
 }
 
 /**
@@ -129,6 +134,10 @@ export function PlayerAvatar({
   cropMode = 'cover',
   cropWidthPx,
   cropHeightPx,
+  damageOverlayColor = null,
+  damageOverlayTestId,
+  flashOverlayOpacity = 0,
+  flashOverlayTestId,
 }: PlayerAvatarProps) {
   const cleanUrl = (avatarUrl ?? '').trim();
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -143,19 +152,68 @@ export function PlayerAvatar({
   const showTeamLogoFallback =
     !showImage && fallbackMode === 'TEAM_LOGO' && Boolean((teamLogoBgColor ?? '').trim());
 
-  const useHeadshot =
-    cropMode === 'headshot' &&
+  const hasCropDims =
     typeof cropWidthPx === 'number' &&
     typeof cropHeightPx === 'number' &&
     cropWidthPx > 0 &&
     cropHeightPx > 0;
+  const useHeadshot = cropMode === 'headshot' && hasCropDims;
+  const useHeadChest = cropMode === 'headchest' && hasCropDims;
+  const usePositionedFraming = useHeadshot || useHeadChest;
 
   const imgStyle: React.CSSProperties = useHeadshot
     ? computeHeadshotAvatarImgStyle(analysis, cropWidthPx, cropHeightPx)
+    : useHeadChest
+      ? computeFocusedAvatarImgStyle(analysis, cropWidthPx, cropHeightPx)
+      : {
+          objectFit: 'cover',
+          objectPosition: cropMode === 'headshot' ? '50% 10%' : 'top center',
+        };
+
+  const showDamageOverlay = Boolean(damageOverlayColor);
+  const clampedFlashOpacity =
+    Number.isFinite(flashOverlayOpacity) && flashOverlayOpacity > 0
+      ? Math.min(1, flashOverlayOpacity)
+      : 0;
+  const showFlashOverlay = clampedFlashOpacity > 0;
+
+  const safeMaskUrl = showImage ? `url("${cleanUrl.replace(/["\\]/g, '\\$&')}")` : undefined;
+  const isAbsoluteFramed = imgStyle.position === 'absolute';
+  const maskedOverlayBaseStyle: React.CSSProperties = isAbsoluteFramed
+    ? {
+        position: 'absolute',
+        left: imgStyle.left,
+        top: imgStyle.top,
+        width: imgStyle.width,
+        height: imgStyle.height,
+        maxWidth: 'none',
+        maxHeight: 'none',
+        WebkitMaskImage: safeMaskUrl,
+        maskImage: safeMaskUrl,
+        WebkitMaskRepeat: 'no-repeat',
+        maskRepeat: 'no-repeat',
+        WebkitMaskSize: '100% 100%',
+        maskSize: '100% 100%',
+        WebkitMaskPosition: '0 0',
+        maskPosition: '0 0',
+      }
     : {
-        objectFit: 'cover',
-        objectPosition: cropMode === 'headshot' ? '50% 10%' : 'top center',
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        WebkitMaskImage: safeMaskUrl,
+        maskImage: safeMaskUrl,
+        WebkitMaskRepeat: 'no-repeat',
+        maskRepeat: 'no-repeat',
+        WebkitMaskSize: imgStyle.objectFit === 'contain' ? 'contain' : 'cover',
+        maskSize: imgStyle.objectFit === 'contain' ? 'contain' : 'cover',
+        WebkitMaskPosition: String(imgStyle.objectPosition ?? 'top center'),
+        maskPosition: String(imgStyle.objectPosition ?? 'top center'),
       };
+
+  const bustPathD =
+    'M12 12a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Zm0 2c-3.87 0-7 2.24-7 5v1.25c0 .41.34.75.75.75h12.5c.41 0 .75-.34.75-.75V19c0-2.76-3.13-5-7-5Z';
 
   return (
     <div
@@ -166,22 +224,47 @@ export function PlayerAvatar({
       className={`relative flex items-center justify-center overflow-hidden select-none ${className}`}
     >
       {showImage ? (
-        <img
-          src={cleanUrl}
-          alt={alt}
-          referrerPolicy="no-referrer"
-          onLoad={
-            useHeadshot
-              ? (e) => {
-                  const next = analyzeLoadedAvatarImage(cleanUrl, e.currentTarget);
-                  setAnalysis(next);
-                }
-              : undefined
-          }
-          onError={() => setFailedUrl(cleanUrl)}
-          style={imgStyle}
-          className={useHeadshot ? '' : 'h-full w-full'}
-        />
+        <>
+          <img
+            src={cleanUrl}
+            alt={alt}
+            referrerPolicy="no-referrer"
+            onLoad={
+              usePositionedFraming
+                ? (e) => {
+                    const next = analyzeLoadedAvatarImage(cleanUrl, e.currentTarget);
+                    setAnalysis(next);
+                  }
+                : undefined
+            }
+            onError={() => setFailedUrl(cleanUrl)}
+            style={imgStyle}
+            className={usePositionedFraming ? '' : 'h-full w-full'}
+          />
+          {showDamageOverlay && (
+            <div
+              data-testid={damageOverlayTestId}
+              data-masked="true"
+              style={{
+                ...maskedOverlayBaseStyle,
+                backgroundColor: damageOverlayColor!,
+              }}
+              className="pointer-events-none z-10"
+            />
+          )}
+          {showFlashOverlay && (
+            <div
+              data-testid={flashOverlayTestId}
+              data-masked="true"
+              style={{
+                ...maskedOverlayBaseStyle,
+                backgroundColor: '#FFFFFF',
+                opacity: clampedFlashOpacity,
+              }}
+              className="pointer-events-none z-20"
+            />
+          )}
+        </>
       ) : showTeamLogoFallback ? (
         <TeamLogoAccentPlaceholder
           logoUrl={teamLogoUrl}
@@ -194,14 +277,42 @@ export function PlayerAvatar({
           tagClassName={tagClassName}
         />
       ) : (
-        <svg
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-          className={iconClassName}
-        >
-          <path d="M12 12a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Zm0 2c-3.87 0-7 2.24-7 5v1.25c0 .41.34.75.75.75h12.5c.41 0 .75-.34.75-.75V19c0-2.76-3.13-5-7-5Z" />
-        </svg>
+        <>
+          <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+            className={iconClassName}
+          >
+            <path d={bustPathD} />
+          </svg>
+          {showDamageOverlay && (
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              data-testid={damageOverlayTestId}
+              data-masked="true"
+              style={{ color: damageOverlayColor! }}
+              fill="currentColor"
+              className={`pointer-events-none absolute z-10 ${iconClassName}`}
+            >
+              <path d={bustPathD} />
+            </svg>
+          )}
+          {showFlashOverlay && (
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              data-testid={flashOverlayTestId}
+              data-masked="true"
+              style={{ color: '#FFFFFF', opacity: clampedFlashOpacity }}
+              fill="currentColor"
+              className={`pointer-events-none absolute z-20 ${iconClassName}`}
+            >
+              <path d={bustPathD} />
+            </svg>
+          )}
+        </>
       )}
     </div>
   );

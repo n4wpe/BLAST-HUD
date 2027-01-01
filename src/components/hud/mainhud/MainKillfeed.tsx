@@ -12,32 +12,33 @@ import {
 } from './palette';
 
 const MAX_VISIBLE_ROWS = 5;
+const KILLFEED_EXIT_MS = 200;
 const KILLFEED_TEXT_SHADOW = '0 4px 4px rgba(0, 0, 0, 0.25)';
-const KILLFEED_NAME_OUTLINE: React.CSSProperties = {
-  WebkitTextStroke: '1px #FFFFFF',
-  paintOrder: 'stroke fill',
-};
 
-const KillfeedRow: React.FC<{ event: KillfeedEvent }> = ({ event }) => {
-  const isSuicide = Boolean(event.isSuicide || !event.killer);
-  const killerColor = event.killer ? resolveSideHex(event.killer.side) : MAINHUD_COLORS.white;
-  const victimColor = resolveSideHex(event.victim.side);
-  const assisterColor = event.assister ? resolveSideHex(event.assister.side) : MAINHUD_COLORS.white;
+const KillfeedRow: React.FC<{ event: KillfeedEvent; isExiting: boolean }> = React.memo(
+  ({ event, isExiting }) => {
+    const isSuicide = Boolean(event.isSuicide || !event.killer);
+    const killerColor = event.killer ? resolveSideHex(event.killer.side) : MAINHUD_COLORS.white;
+    const victimColor = resolveSideHex(event.victim.side);
+    const assisterColor = event.assister ? resolveSideHex(event.assister.side) : MAINHUD_COLORS.white;
 
-  return (
-    <div
-      data-testid={`mainhud-killfeed-row-${event.id}`}
-      style={{
-        ...MAINHUD_TEXT_STYLE,
-        height: `${MAINHUD_GEOMETRY.killfeedRowHeight}px`,
-        borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
-        backgroundColor: MAINHUD_COLORS.killfeedSurface,
-        paddingLeft: `${MAINHUD_GEOMETRY.killfeedPaddingX}px`,
-        paddingRight: `${MAINHUD_GEOMETRY.killfeedPaddingX}px`,
-        gap: '10px',
-      }}
-      className="flex w-fit shrink-0 items-center whitespace-nowrap select-none animate-mainhud-killfeed-in"
-    >
+    return (
+      <div
+        data-testid={`mainhud-killfeed-row-${event.id}`}
+        data-phase={isExiting ? 'exit' : 'enter'}
+        style={{
+          ...MAINHUD_TEXT_STYLE,
+          height: `${MAINHUD_GEOMETRY.killfeedRowHeight}px`,
+          borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
+          backgroundColor: MAINHUD_COLORS.killfeedSurface,
+          paddingLeft: `${MAINHUD_GEOMETRY.killfeedPaddingX}px`,
+          paddingRight: `${MAINHUD_GEOMETRY.killfeedPaddingX}px`,
+          gap: '10px',
+        }}
+        className={`flex w-fit shrink-0 items-center whitespace-nowrap select-none ${
+          isExiting ? 'animate-mainhud-killfeed-exit' : 'animate-mainhud-killfeed-in'
+        }`}
+      >
       {!isSuicide && event.killer && (
         <span className="inline-flex items-center gap-[5px]">
           {event.attackerBlind && (
@@ -51,9 +52,8 @@ const KillfeedRow: React.FC<{ event: KillfeedEvent }> = ({ event }) => {
           <span
             data-testid="mainhud-killfeed-killer"
             style={{
-              ...KILLFEED_NAME_OUTLINE,
               fontSize: '20px',
-              fontWeight: 700,
+              fontWeight: 800,
               lineHeight: 1,
               color: killerColor,
               textShadow: KILLFEED_TEXT_SHADOW,
@@ -64,7 +64,7 @@ const KillfeedRow: React.FC<{ event: KillfeedEvent }> = ({ event }) => {
           {event.assister && (
             <>
               <span
-                style={{ fontSize: '18px', fontWeight: 700, lineHeight: 1, color: 'rgba(255,255,255,0.65)' }}
+                style={{ fontSize: '18px', fontWeight: 800, lineHeight: 1, color: 'rgba(255,255,255,0.65)' }}
               >
                 +
               </span>
@@ -79,9 +79,8 @@ const KillfeedRow: React.FC<{ event: KillfeedEvent }> = ({ event }) => {
               <span
                 data-testid="mainhud-killfeed-assister"
                 style={{
-                  ...KILLFEED_NAME_OUTLINE,
                   fontSize: '20px',
-                  fontWeight: 700,
+                  fontWeight: 800,
                   lineHeight: 1,
                   color: assisterColor,
                   textShadow: KILLFEED_TEXT_SHADOW,
@@ -121,9 +120,9 @@ const KillfeedRow: React.FC<{ event: KillfeedEvent }> = ({ event }) => {
             tintColor={MAINHUD_COLORS.white}
             style={{
               maxHeight: `${MAINHUD_GEOMETRY.killfeedIconHeight}px`,
-              maxWidth: '58px',
+              maxWidth: '72px',
               width: 'auto',
-              height: '20px',
+              height: `${MAINHUD_GEOMETRY.killfeedIconHeight}px`,
               objectFit: 'contain',
               display: 'block',
             }}
@@ -166,9 +165,8 @@ const KillfeedRow: React.FC<{ event: KillfeedEvent }> = ({ event }) => {
       <span
         data-testid="mainhud-killfeed-victim"
         style={{
-          ...KILLFEED_NAME_OUTLINE,
           fontSize: '20px',
-          fontWeight: 700,
+          fontWeight: 800,
           lineHeight: 1,
           color: victimColor,
           textShadow: KILLFEED_TEXT_SHADOW,
@@ -177,27 +175,44 @@ const KillfeedRow: React.FC<{ event: KillfeedEvent }> = ({ event }) => {
         {event.victim.name}
       </span>
     </div>
-  );
-};
+    );
+  },
+);
+KillfeedRow.displayName = 'KillfeedRow';
 
-export const MainKillfeed: React.FC = () => {
+export const MainKillfeed: React.FC = React.memo(() => {
   const { killfeedEvents, killfeedClockOffsetMs, overlayFlags } = useStageX();
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  useEffect(() => {
-    if (killfeedEvents.length === 0) return;
-    const id = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 250);
-    return () => window.clearInterval(id);
-  }, [killfeedEvents.length]);
+  const syncedNow = nowMs + killfeedClockOffsetMs;
 
-  const visibleEvents = useMemo(() => {
-    const syncedNow = nowMs + killfeedClockOffsetMs;
-    return killfeedEvents
-      .filter((ev) => !ev.expiresAtMs || ev.expiresAtMs > syncedNow)
-      .slice(-MAX_VISIBLE_ROWS);
-  }, [killfeedEvents, killfeedClockOffsetMs, nowMs]);
+  const visibleEvents = useMemo(
+    () =>
+      killfeedEvents
+        .filter((ev) => !ev.expiresAtMs || ev.expiresAtMs > syncedNow)
+        .slice(-MAX_VISIBLE_ROWS),
+    [killfeedEvents, syncedNow],
+  );
+
+  useEffect(() => {
+    if (visibleEvents.length === 0) return;
+    const currentSyncedNow = Date.now() + killfeedClockOffsetMs;
+    let nextBoundaryMs = Number.POSITIVE_INFINITY;
+    for (const ev of visibleEvents) {
+      if (typeof ev.expiresAtMs !== 'number' || ev.expiresAtMs <= currentSyncedNow) continue;
+      const exitStartMs = ev.expiresAtMs - KILLFEED_EXIT_MS;
+      const candidate = exitStartMs > currentSyncedNow ? exitStartMs : ev.expiresAtMs;
+      if (candidate < nextBoundaryMs) {
+        nextBoundaryMs = candidate;
+      }
+    }
+    if (!Number.isFinite(nextBoundaryMs)) return;
+    const delayMs = Math.max(16, Math.ceil(nextBoundaryMs - currentSyncedNow) + 16);
+    const id = window.setTimeout(() => {
+      setNowMs(Date.now());
+    }, delayMs);
+    return () => window.clearTimeout(id);
+  }, [visibleEvents, killfeedClockOffsetMs]);
 
   if ((overlayFlags.showKillfeed ?? true) === false || visibleEvents.length === 0) {
     return null;
@@ -212,12 +227,15 @@ export const MainKillfeed: React.FC = () => {
           right: `${MAINHUD_GEOMETRY.killfeedRight}px`,
           gap: `${MAINHUD_GEOMETRY.killfeedRowGap}px`,
         }}
-        className="pointer-events-none absolute z-25 flex flex-col items-end"
+        className="mainhud-contain pointer-events-none absolute z-25 flex flex-col items-end"
       >
-        {visibleEvents.map((ev) => (
-          <KillfeedRow key={ev.id} event={ev} />
-        ))}
+        {visibleEvents.map((ev) => {
+          const isExiting =
+            typeof ev.expiresAtMs === 'number' && ev.expiresAtMs - syncedNow <= KILLFEED_EXIT_MS;
+          return <KillfeedRow key={ev.id} event={ev} isExiting={isExiting} />;
+        })}
       </div>
     </HudComponentAnchor>
   );
-};
+});
+MainKillfeed.displayName = 'MainKillfeed';

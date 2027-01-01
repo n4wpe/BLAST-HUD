@@ -39,7 +39,11 @@ export const UploadedWeaponIcon = React.memo(function UploadedWeaponIcon({
     return null;
   }
 
-  if (tintColor) {
+  const isWhiteTint =
+    typeof tintColor === 'string' &&
+    /^(?:#fff|#ffffff|white)$/i.test(tintColor.trim());
+
+  if (tintColor && !isWhiteTint) {
     return (
       <span
         role="img"
@@ -64,6 +68,12 @@ export const UploadedWeaponIcon = React.memo(function UploadedWeaponIcon({
     );
   }
 
+  const resolvedFilter = isWhiteTint
+    ? style?.filter
+      ? `${style.filter} brightness(0) invert(1)`
+      : 'brightness(0) invert(1)'
+    : style?.filter;
+
   return (
     <img
       src={src}
@@ -77,7 +87,7 @@ export const UploadedWeaponIcon = React.memo(function UploadedWeaponIcon({
         }
       }}
       data-vpk-icon={filename}
-      style={style}
+      style={resolvedFilter !== undefined ? { ...style, filter: resolvedFilter } : style}
       className={`select-none pointer-events-none shrink-0 object-contain ${
         isActive ? 'opacity-100' : 'opacity-45'
       } ${flipHorizontal ? 'scale-x-[-1]' : ''} ${className}`}

@@ -8,7 +8,7 @@ import type { TeamSide } from '../../../types/stagex';
 export const MAINHUD_COLORS = {
   surface: '#211739',
   topLeftHeader: '#1E1738',
-  killfeedSurface: 'rgba(33, 23, 57, 0.7)',
+  killfeedSurface: 'rgba(33, 23, 57, 0.9)',
   ct: '#4A7FFC',
   t: '#FC365B',
   money: '#4DCB82',
@@ -149,12 +149,35 @@ export const MAINHUD_REPLAY_GEOMETRY = {
 
 export const MAINHUD_URGENT_TIMER_THRESHOLD_SEC = 10;
 export const MAINHUD_ONFIRE_THRESHOLD = 5;
+export const MAINHUD_TOP_LEFT_CYCLE_MS = 35_000;
+
+export type MainHudTopLeftView = 'veto' | 'tournament';
+
+export function toggleTopLeftHeaderView(current: MainHudTopLeftView): MainHudTopLeftView {
+  return current === 'veto' ? 'tournament' : 'veto';
+}
+
+export function resolveTopLeftHeaderView(params: {
+  hasVetoMaps: boolean;
+  cycleView: MainHudTopLeftView;
+}): MainHudTopLeftView {
+  return params.hasVetoMaps ? params.cycleView : 'tournament';
+}
+
+export const MAINHUD_BOMB_POLL_MS = {
+  planted: 250,
+  defusing: 80,
+} as const;
+
+export function resolveBombPollIntervalMs(isDefusing: boolean): number {
+  return isDefusing ? MAINHUD_BOMB_POLL_MS.defusing : MAINHUD_BOMB_POLL_MS.planted;
+}
 
 export const MAINHUD_ROUND_WIN_TIMING = {
-  bar1WipeMs: 380,
+  bar1WipeMs: 340,
   bar2DelayMs: 1150,
-  bar2SlideMs: 300,
-  exitMs: 300,
+  bar2SlideMs: 280,
+  exitMs: 260,
 } as const;
 
 export const MAP_CODES: Readonly<Record<string, string>> = {
@@ -273,8 +296,8 @@ export interface RoundWinLatchState {
 /**
  * Pure transition rule for round-win banner lifecycle:
  * - Shows immediately when a preview side or live round-end winner is present.
- * - Stays visible throughout subsequent freezetime so spectators see logo -> score.
- * - Transitions to exiting as soon as freezetime ends (roundPhase === 'live') or preview clears.
+ * - Stays visible through the round-over window until the start of the next freezetime.
+ * - Transitions to exiting as soon as the next freezetime (or live phase) begins or preview clears.
  */
 export function nextRoundWinLatch(
   prev: RoundWinLatchState,
@@ -300,15 +323,6 @@ export function nextRoundWinLatch(
   });
   if (liveWinner) {
     return { activeSide: liveWinner, isExiting: false };
-  }
-  if (
-    prev.activeSide &&
-    params.roundPhase === 'freezetime' &&
-    params.mapPhase !== 'warmup' &&
-    params.mapPhase !== 'gameover' &&
-    !prev.isExiting
-  ) {
-    return prev;
   }
   if (prev.activeSide) {
     return { activeSide: prev.activeSide, isExiting: true };

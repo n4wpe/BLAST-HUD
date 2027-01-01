@@ -23,6 +23,7 @@ import {
   resolveTimeoutBannerState,
   type MainHudSideBadgeKind,
 } from './palette';
+import { usePresenceLatch } from './usePresenceLatch';
 
 export interface MainScoreboardProps {
   demoMode: boolean;
@@ -37,16 +38,28 @@ const SideIconBadge: React.FC<{
   kind: MainHudSideBadgeKind;
   align: 'left' | 'right';
   colorHex: string;
-}> = ({ kind, align, colorHex }) => {
-  if (kind === 'none') return null;
+}> = React.memo(({ kind, align, colorHex }) => {
+  const latch = usePresenceLatch<'timeout' | 'onfire'>(
+    kind === 'none' ? null : kind,
+    200,
+  );
+  if (!latch.mounted || !latch.value) return null;
 
-  const isTimeout = kind === 'timeout';
+  const isTimeout = latch.value === 'timeout';
   const offset = MAINHUD_GEOMETRY.sideBadgeSize + MAINHUD_GEOMETRY.sideBadgeGap;
-  const animClass = align === 'left' ? 'animate-mainhud-badge-left' : 'animate-mainhud-badge-right';
+  const animClass = latch.isExiting
+    ? align === 'left'
+      ? 'animate-mainhud-badge-exit-left'
+      : 'animate-mainhud-badge-exit-right'
+    : align === 'left'
+      ? 'animate-mainhud-badge-left'
+      : 'animate-mainhud-badge-right';
 
   return (
     <div
-      data-testid={`mainhud-${kind}-badge-${align}`}
+      key={`${latch.value}-${align}`}
+      data-testid={`mainhud-${latch.value}-badge-${align}`}
+      data-phase={latch.isExiting ? 'exit' : 'enter'}
       style={{
         position: 'absolute',
         top: `${MAINHUD_GEOMETRY.sideBadgeTop - MAINHUD_GEOMETRY.scoreboardTop}px`,
@@ -65,7 +78,8 @@ const SideIconBadge: React.FC<{
       )}
     </div>
   );
-};
+});
+SideIconBadge.displayName = 'SideIconBadge';
 
 const SeriesWinPips: React.FC<{
   wins: number;
@@ -279,6 +293,45 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
   const showTimeoutStripRight =
     timeoutBanner.isActive && timeoutBanner.side === 'right' && roundWinActiveSide !== 'right';
 
+  const leftOnFireLatch = usePresenceLatch<'onfire'>(leftOnFireBarActive ? 'onfire' : null, 240);
+  const rightOnFireLatch = usePresenceLatch<'onfire'>(rightOnFireBarActive ? 'onfire' : null, 240);
+
+  const leftPointLatch = usePresenceLatch<{ kind: string; label: string; fontSizePx: number }>(
+    leftPointBarActive && pointBanner.label
+      ? {
+          kind: pointBanner.kind ?? 'POINT',
+          label: pointBanner.label,
+          fontSizePx: pointBanner.fontSizePx,
+        }
+      : null,
+    240,
+  );
+  const rightPointLatch = usePresenceLatch<{ kind: string; label: string; fontSizePx: number }>(
+    rightPointBarActive && pointBanner.label
+      ? {
+          kind: pointBanner.kind ?? 'POINT',
+          label: pointBanner.label,
+          fontSizePx: pointBanner.fontSizePx,
+        }
+      : null,
+    240,
+  );
+
+  const timeoutStripLatch = usePresenceLatch<{
+    side: 'left' | 'right';
+    usedCount: number;
+    maxTimeouts: number;
+  }>(
+    showTimeoutStripLeft || showTimeoutStripRight
+      ? {
+          side: showTimeoutStripLeft ? 'left' : 'right',
+          usedCount: timeoutBanner.usedCount,
+          maxTimeouts: timeoutBanner.maxTimeouts,
+        }
+      : null,
+    220,
+  );
+
   return (
     <HudComponentAnchor anchor="top-center" zIndex={30}>
       <header
@@ -290,13 +343,13 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
           top: `${MAINHUD_GEOMETRY.scoreboardTop}px`,
           gap: `${MAINHUD_GEOMETRY.scoreboardGap}px`,
         }}
-        className="pointer-events-none absolute left-1/2 z-30 flex -translate-x-1/2 items-center select-none"
+        className="mainhud-contain pointer-events-none absolute left-1/2 z-30 flex -translate-x-1/2 items-center select-none"
       >
         {/* Outer 56x56 badges (timeout.svg & onfire2.svg) */}
         <SideIconBadge kind={leftBadgeKind} align="left" colorHex={leftColor} />
         <SideIconBadge kind={rightBadgeKind} align="right" colorHex={rightColor} />
 
-        {/* Left Team Bar (280x56 = 269 dark + 11 inner side stripe, with inside-out wiping POINT overlay) */}
+        {/* Left Team Bar (280x56 = 269 dark + 11 inner side stripe, with wiping ON FIRE & POINT overlays) */}
         <div
           data-testid="mainhud-team-left"
           data-onfire-bar={leftOnFireBarActive ? 'true' : 'false'}
@@ -304,68 +357,80 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
           style={{
             width: `${MAINHUD_GEOMETRY.scoreboardTeamWidth}px`,
             height: `${MAINHUD_GEOMETRY.scoreboardTeamHeight}px`,
-            backgroundColor: leftOnFireBarActive ? leftColor : MAINHUD_COLORS.surface,
-            borderRadius: leftOnFireBarActive ? `${MAINHUD_GEOMETRY.sideBadgeRadius}px` : undefined,
+            backgroundColor: MAINHUD_COLORS.surface,
           }}
-          className={`relative flex shrink-0 items-center overflow-hidden transition-[background-color] duration-200 ease-out ${
-            leftOnFireBarActive ? 'justify-center' : 'rounded-l-[10px]'
-          }`}
+          className="relative flex shrink-0 items-center overflow-hidden rounded-l-[10px]"
         >
-          {leftOnFireBarActive ? (
+          <div className="flex min-w-0 flex-1 items-center justify-center px-[16px]">
             <span
-              data-testid="mainhud-onfire-bar-left"
-              style={{ ...MAINHUD_TEXT_STYLE, fontSize: '34px', lineHeight: 1 }}
-              className="animate-mainhud-label-in font-extrabold uppercase tracking-[0.02em] text-white"
+              className="truncate font-extrabold uppercase tracking-[0.02em] text-white"
+              style={{ ...MAINHUD_TEXT_STYLE, fontSize: '18px', lineHeight: 1 }}
             >
-              ON FIRE
+              {leftName}
             </span>
-          ) : (
-            <>
-              <div className="flex min-w-0 flex-1 items-center justify-center px-[16px]">
-                <span
-                  className="truncate font-bold uppercase tracking-[0.02em] text-white"
-                  style={{ ...MAINHUD_TEXT_STYLE, fontSize: '18px', lineHeight: 1 }}
-                >
-                  {leftName}
-                </span>
-              </div>
-              <div className="mr-[8px] flex h-[38px] w-[43px] shrink-0 items-center justify-center">
-                {left.meta?.logoUrl ? (
-                  <TeamLogo team={left.meta} size={36} className="bg-transparent object-contain" />
-                ) : (
-                  <span className="text-[12px] font-bold uppercase text-white/60">
-                    {left.meta?.shortName || 'A'}
-                  </span>
-                )}
-              </div>
-              <div
-                style={{
-                  width: `${MAINHUD_GEOMETRY.scoreboardTeamStripeWidth}px`,
-                  backgroundColor: leftColor,
-                }}
-                className="h-full shrink-0"
-              />
-            </>
-          )}
-          {leftPointBarActive && (
+          </div>
+          <div className="mr-[8px] flex h-[38px] w-[43px] shrink-0 items-center justify-center">
+            {left.meta?.logoUrl ? (
+              <TeamLogo team={left.meta} size={36} className="bg-transparent object-contain" />
+            ) : (
+              <span className="text-[12px] font-extrabold uppercase text-white/60">
+                {left.meta?.shortName || 'A'}
+              </span>
+            )}
+          </div>
+          <div
+            style={{
+              width: `${MAINHUD_GEOMETRY.scoreboardTeamStripeWidth}px`,
+              backgroundColor: leftColor,
+            }}
+            className="h-full shrink-0"
+          />
+          {leftPointLatch.mounted && leftPointLatch.value && (
             <div
-              key={`${pointBanner.kind}-left`}
+              key={`${leftPointLatch.value.kind}-left`}
               data-testid="mainhud-point-bar-left"
+              data-phase={leftPointLatch.isExiting ? 'exit' : 'enter'}
               style={{
                 backgroundColor: leftColor,
                 borderRadius: `${MAINHUD_GEOMETRY.sideBadgeRadius}px`,
               }}
-              className="animate-mainhud-point-wipe-left absolute inset-0 z-10 flex items-center justify-center"
+              className={`${
+                leftPointLatch.isExiting
+                  ? 'animate-mainhud-point-exit-left'
+                  : 'animate-mainhud-point-wipe-left'
+              } absolute inset-0 z-10 flex items-center justify-center`}
             >
               <span
                 style={{
                   ...MAINHUD_TEXT_STYLE,
-                  fontSize: `${pointBanner.fontSizePx}px`,
+                  fontSize: `${leftPointLatch.value.fontSizePx}px`,
                   lineHeight: 1,
                 }}
                 className="whitespace-nowrap px-[12px] font-extrabold uppercase tracking-[0.02em] text-white"
               >
-                {pointBanner.label}
+                {leftPointLatch.value.label}
+              </span>
+            </div>
+          )}
+          {leftOnFireLatch.mounted && (
+            <div
+              data-testid="mainhud-onfire-bar-left"
+              data-phase={leftOnFireLatch.isExiting ? 'exit' : 'enter'}
+              style={{
+                backgroundColor: leftColor,
+                borderRadius: `${MAINHUD_GEOMETRY.sideBadgeRadius}px`,
+              }}
+              className={`${
+                leftOnFireLatch.isExiting
+                  ? 'animate-mainhud-point-exit-left'
+                  : 'animate-mainhud-point-wipe-left'
+              } absolute inset-0 z-20 flex items-center justify-center`}
+            >
+              <span
+                style={{ ...MAINHUD_TEXT_STYLE, fontSize: '34px', lineHeight: 1 }}
+                className="font-extrabold uppercase tracking-[0.02em] text-white"
+              >
+                ON FIRE
               </span>
             </div>
           )}
@@ -381,7 +446,7 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
             borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
           }}
           className={`flex shrink-0 flex-col px-[12px] ${
-            isMatchPaused ? 'justify-center' : 'justify-between pt-[5px] pb-[6px]'
+            isMatchPaused ? 'justify-center' : 'justify-between pt-[6px] pb-[6px]'
           }`}
         >
           {isMatchPaused ? (
@@ -395,7 +460,7 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
               </span>
               <div
                 data-testid="mainhud-match-paused"
-                className="flex flex-col items-center justify-center text-center font-extrabold uppercase tracking-[0.02em] text-white"
+                className="animate-mainhud-label-in flex flex-col items-center justify-center text-center font-extrabold uppercase tracking-[0.02em] text-white"
                 style={{ ...MAINHUD_TEXT_STYLE, fontSize: '21px', lineHeight: 0.98 }}
               >
                 <span>MATCH</span>
@@ -495,7 +560,7 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
           )}
         </div>
 
-        {/* Right Team Bar (280x56 = 11 inner side stripe + 269 dark, with inside-out wiping POINT overlay) */}
+        {/* Right Team Bar (280x56 = 11 inner side stripe + 269 dark, with wiping ON FIRE & POINT overlays) */}
         <div
           data-testid="mainhud-team-right"
           data-onfire-bar={rightOnFireBarActive ? 'true' : 'false'}
@@ -503,93 +568,108 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
           style={{
             width: `${MAINHUD_GEOMETRY.scoreboardTeamWidth}px`,
             height: `${MAINHUD_GEOMETRY.scoreboardTeamHeight}px`,
-            backgroundColor: rightOnFireBarActive ? rightColor : MAINHUD_COLORS.surface,
-            borderRadius: rightOnFireBarActive ? `${MAINHUD_GEOMETRY.sideBadgeRadius}px` : undefined,
+            backgroundColor: MAINHUD_COLORS.surface,
           }}
-          className={`relative flex shrink-0 items-center overflow-hidden transition-[background-color] duration-200 ease-out ${
-            rightOnFireBarActive ? 'justify-center' : 'rounded-r-[10px]'
-          }`}
+          className="relative flex shrink-0 items-center overflow-hidden rounded-r-[10px]"
         >
-          {rightOnFireBarActive ? (
+          <div
+            style={{
+              width: `${MAINHUD_GEOMETRY.scoreboardTeamStripeWidth}px`,
+              backgroundColor: rightColor,
+            }}
+            className="h-full shrink-0"
+          />
+          <div className="ml-[8px] flex h-[38px] w-[43px] shrink-0 items-center justify-center">
+            {right.meta?.logoUrl ? (
+              <TeamLogo team={right.meta} size={36} className="bg-transparent object-contain" />
+            ) : (
+              <span className="text-[12px] font-extrabold uppercase text-white/60">
+                {right.meta?.shortName || 'B'}
+              </span>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-1 items-center justify-center px-[16px]">
             <span
-              data-testid="mainhud-onfire-bar-right"
-              style={{ ...MAINHUD_TEXT_STYLE, fontSize: '34px', lineHeight: 1 }}
-              className="animate-mainhud-label-in font-extrabold uppercase tracking-[0.02em] text-white"
+              className="truncate font-extrabold uppercase tracking-[0.02em] text-white"
+              style={{ ...MAINHUD_TEXT_STYLE, fontSize: '18px', lineHeight: 1 }}
             >
-              ON FIRE
+              {rightName}
             </span>
-          ) : (
-            <>
-              <div
-                style={{
-                  width: `${MAINHUD_GEOMETRY.scoreboardTeamStripeWidth}px`,
-                  backgroundColor: rightColor,
-                }}
-                className="h-full shrink-0"
-              />
-              <div className="ml-[8px] flex h-[38px] w-[43px] shrink-0 items-center justify-center">
-                {right.meta?.logoUrl ? (
-                  <TeamLogo team={right.meta} size={36} className="bg-transparent object-contain" />
-                ) : (
-                  <span className="text-[12px] font-bold uppercase text-white/60">
-                    {right.meta?.shortName || 'B'}
-                  </span>
-                )}
-              </div>
-              <div className="flex min-w-0 flex-1 items-center justify-center px-[16px]">
-                <span
-                  className="truncate font-bold uppercase tracking-[0.02em] text-white"
-                  style={{ ...MAINHUD_TEXT_STYLE, fontSize: '18px', lineHeight: 1 }}
-                >
-                  {rightName}
-                </span>
-              </div>
-            </>
-          )}
-          {rightPointBarActive && (
+          </div>
+          {rightPointLatch.mounted && rightPointLatch.value && (
             <div
-              key={`${pointBanner.kind}-right`}
+              key={`${rightPointLatch.value.kind}-right`}
               data-testid="mainhud-point-bar-right"
+              data-phase={rightPointLatch.isExiting ? 'exit' : 'enter'}
               style={{
                 backgroundColor: rightColor,
                 borderRadius: `${MAINHUD_GEOMETRY.sideBadgeRadius}px`,
               }}
-              className="animate-mainhud-point-wipe-right absolute inset-0 z-10 flex items-center justify-center"
+              className={`${
+                rightPointLatch.isExiting
+                  ? 'animate-mainhud-point-exit-right'
+                  : 'animate-mainhud-point-wipe-right'
+              } absolute inset-0 z-10 flex items-center justify-center`}
             >
               <span
                 style={{
                   ...MAINHUD_TEXT_STYLE,
-                  fontSize: `${pointBanner.fontSizePx}px`,
+                  fontSize: `${rightPointLatch.value.fontSizePx}px`,
                   lineHeight: 1,
                 }}
                 className="whitespace-nowrap px-[12px] font-extrabold uppercase tracking-[0.02em] text-white"
               >
-                {pointBanner.label}
+                {rightPointLatch.value.label}
+              </span>
+            </div>
+          )}
+          {rightOnFireLatch.mounted && (
+            <div
+              data-testid="mainhud-onfire-bar-right"
+              data-phase={rightOnFireLatch.isExiting ? 'exit' : 'enter'}
+              style={{
+                backgroundColor: rightColor,
+                borderRadius: `${MAINHUD_GEOMETRY.sideBadgeRadius}px`,
+              }}
+              className={`${
+                rightOnFireLatch.isExiting
+                  ? 'animate-mainhud-point-exit-right'
+                  : 'animate-mainhud-point-wipe-right'
+              } absolute inset-0 z-20 flex items-center justify-center`}
+            >
+              <span
+                style={{ ...MAINHUD_TEXT_STYLE, fontSize: '34px', lineHeight: 1 }}
+                className="font-extrabold uppercase tracking-[0.02em] text-white"
+              >
+                ON FIRE
               </span>
             </div>
           )}
         </div>
 
         {/* Timeout Used Strip (timeout.svg: scorecard_2 280x30 under calling team bar) */}
-        {(showTimeoutStripLeft || showTimeoutStripRight) && (
+        {timeoutStripLatch.mounted && timeoutStripLatch.value && (
           <div
             data-testid="mainhud-timeout-used"
+            data-phase={timeoutStripLatch.isExiting ? 'exit' : 'enter'}
             style={{
               position: 'absolute',
               top: `${MAINHUD_GEOMETRY.timeoutStripTop - MAINHUD_GEOMETRY.scoreboardTop}px`,
-              ...(showTimeoutStripLeft ? { left: 0 } : { right: 0 }),
+              ...(timeoutStripLatch.value.side === 'left' ? { left: 0 } : { right: 0 }),
               width: `${MAINHUD_GEOMETRY.timeoutStripWidth}px`,
               height: `${MAINHUD_GEOMETRY.timeoutStripHeight}px`,
               borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
               backgroundColor: MAINHUD_COLORS.surface,
             }}
-            className="animate-mainhud-strip-wipe flex items-center justify-center"
+            className={`${
+              timeoutStripLatch.isExiting ? 'animate-mainhud-strip-exit' : 'animate-mainhud-strip-wipe'
+            } flex items-center justify-center`}
           >
             <span
               style={{ ...MAINHUD_TEXT_STYLE, fontSize: '15px', lineHeight: 1 }}
               className="font-extrabold uppercase tracking-[0.03em] text-white"
             >
-              USED {timeoutBanner.usedCount} OF {timeoutBanner.maxTimeouts}
+              USED {timeoutStripLatch.value.usedCount} OF {timeoutStripLatch.value.maxTimeouts}
             </span>
           </div>
         )}

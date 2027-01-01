@@ -6,7 +6,9 @@ import {
   MAINHUD_GEOMETRY,
   MAINHUD_TEXT_STYLE,
   formatDefuseCountdown,
+  resolveBombPollIntervalMs,
 } from './palette';
+import { usePresenceLatch } from './usePresenceLatch';
 
 export interface MainBombStatusBannerProps {
   demoMode: boolean;
@@ -18,7 +20,7 @@ const DEFAULT_BOMB_TOTAL_SEC = 40;
 const DEFUSE_WITH_KIT_SEC = 5;
 const DEFUSE_NO_KIT_SEC = 10;
 
-export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = ({
+export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = React.memo(({
   demoMode,
   demoBombState,
   roundWinActiveSide,
@@ -58,16 +60,14 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = ({
     }
   }, [isDefusingPreview, previewHasKit]);
 
+  const pollIntervalMs = resolveBombPollIntervalMs(isDefusing);
+
   useEffect(() => {
     if (!isPlanted && !isDefusing) return;
     setNowMs(Date.now());
-    const id = window.setInterval(() => setNowMs(Date.now()), 50);
+    const id = window.setInterval(() => setNowMs(Date.now()), pollIntervalMs);
     return () => window.clearInterval(id);
-  }, [isPlanted, isDefusing]);
-
-  if (!isPlanting && !isPlanted && !isDefusing) {
-    return null;
-  }
+  }, [isPlanted, isDefusing, pollIntervalMs]);
 
   const tSlot: 'left' | 'right' = normalizedHud.leftTeam.side === 'T' ? 'left' : 'right';
   const ctSlot: 'left' | 'right' = normalizedHud.leftTeam.side === 'CT' ? 'left' : 'right';
@@ -124,10 +124,38 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = ({
       : c4.playerAlias || defaultCtPlayer
   ).toUpperCase();
 
-  const showTCard = roundWinActiveSide !== tSlot && (isPlanting || isPlanted);
-  const showCtCard = roundWinActiveSide !== ctSlot && isDefusing;
+  const showPlanting = roundWinActiveSide !== tSlot && isPlanting;
+  const showPlantedStrip = roundWinActiveSide !== tSlot && !isPlanting && isPlanted;
+  const showDefusing = roundWinActiveSide !== ctSlot && isDefusing;
 
-  if (!showTCard && !showCtCard) {
+  const plantingLatch = usePresenceLatch<{ planterName: string; leftOffset: number }>(
+    showPlanting ? { planterName, leftOffset: tLeftOffset } : null,
+    220,
+  );
+  const plantedStripLatch = usePresenceLatch<{
+    tSlot: 'left' | 'right';
+    leftOffset: number;
+    pct: number;
+  }>(
+    showPlantedStrip ? { tSlot, leftOffset: tLeftOffset, pct: bombRemainingPct } : null,
+    220,
+  );
+  const defusingLatch = usePresenceLatch<{
+    defuserName: string;
+    countdown: string;
+    leftOffset: number;
+  }>(
+    showDefusing
+      ? {
+          defuserName,
+          countdown: formatDefuseCountdown(defuseRemainingSec),
+          leftOffset: ctLeftOffset,
+        }
+      : null,
+    220,
+  );
+
+  if (!plantingLatch.mounted && !plantedStripLatch.mounted && !defusingLatch.mounted) {
     return null;
   }
 
@@ -141,20 +169,23 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = ({
           width: `${MAINHUD_GEOMETRY.scoreboardWidth}px`,
           height: `${MAINHUD_GEOMETRY.bombPanelHeight}px`,
         }}
-        className="pointer-events-none absolute left-1/2 z-[28] -translate-x-1/2 select-none"
+        className="mainhud-contain pointer-events-none absolute left-1/2 z-[28] -translate-x-1/2 select-none"
       >
         {/* T side: PLANTING panel OR planted bomb countdown strip (bombplantdefuse.svg) */}
-        {showTCard && isPlanting && (
+        {plantingLatch.mounted && plantingLatch.value && (
           <div
             data-testid="mainhud-bomb-planting"
+            data-phase={plantingLatch.isExiting ? 'exit' : 'enter'}
             style={{
-              left: `${tLeftOffset}px`,
+              left: `${plantingLatch.value.leftOffset}px`,
               width: `${MAINHUD_GEOMETRY.bombPanelWidth}px`,
               height: `${MAINHUD_GEOMETRY.bombPanelHeight}px`,
               backgroundColor: MAINHUD_COLORS.surface,
               borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
             }}
-            className="animate-mainhud-strip-wipe absolute top-0 flex flex-col overflow-hidden"
+            className={`${
+              plantingLatch.isExiting ? 'animate-mainhud-strip-exit' : 'animate-mainhud-strip-wipe'
+            } absolute top-0 flex flex-col overflow-hidden`}
           >
             {/* Top 30px progress bar track */}
             <div
@@ -178,7 +209,7 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = ({
                 style={{ ...MAINHUD_TEXT_STYLE, fontSize: '28px', lineHeight: 1 }}
                 className="max-w-full truncate font-extrabold uppercase tracking-[0.02em] text-white"
               >
-                {planterName}
+                {plantingLatch.value.planterName}
               </span>
               <span
                 style={{ ...MAINHUD_TEXT_STYLE, fontSize: '15px', lineHeight: 1 }}
@@ -190,57 +221,65 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = ({
           </div>
         )}
 
-        {showTCard && !isPlanting && isPlanted && (
+        {plantedStripLatch.mounted && plantedStripLatch.value && (
           <div
             data-testid="mainhud-bomb-timer-strip"
+            data-phase={plantedStripLatch.isExiting ? 'exit' : 'enter'}
             style={{
-              left: `${tLeftOffset + (tSlot === 'left' ? 3 : 0)}px`,
+              left: `${plantedStripLatch.value.leftOffset + (plantedStripLatch.value.tSlot === 'left' ? 3 : 0)}px`,
               top: '2px',
               width: `${MAINHUD_GEOMETRY.bombTimerWidth}px`,
               height: `${MAINHUD_GEOMETRY.bombTimerHeight}px`,
               backgroundColor: MAINHUD_COLORS.surface,
               borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
             }}
-            className="animate-mainhud-strip-wipe absolute overflow-hidden"
+            className={`${
+              plantedStripLatch.isExiting ? 'animate-mainhud-strip-exit' : 'animate-mainhud-strip-wipe'
+            } absolute overflow-hidden`}
           >
             <div
               data-testid="mainhud-bomb-timer-fill"
               style={{
-                width: `${bombRemainingPct}%`,
                 backgroundColor: MAINHUD_COLORS.t,
                 borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
-                ...(tSlot === 'left' ? { right: 0 } : { left: 0 }),
+                transform: `scaleX(${plantedStripLatch.value.pct / 100})`,
+                transformOrigin:
+                  plantedStripLatch.value.tSlot === 'left' ? 'right center' : 'left center',
+                transition: `transform ${pollIntervalMs}ms linear`,
               }}
-              className="absolute top-0 bottom-0 transition-[width] duration-75 linear"
+              className="absolute inset-0"
             />
           </div>
         )}
 
         {/* CT side: DEFUSING panel (bombplantdefuse.svg) */}
-        {showCtCard && (
+        {defusingLatch.mounted && defusingLatch.value && (
           <div
             data-testid="mainhud-bomb-defusing"
+            data-phase={defusingLatch.isExiting ? 'exit' : 'enter'}
             style={{
-              left: `${ctLeftOffset}px`,
+              left: `${defusingLatch.value.leftOffset}px`,
               width: `${MAINHUD_GEOMETRY.bombPanelWidth}px`,
               height: `${MAINHUD_GEOMETRY.bombPanelHeight}px`,
               backgroundColor: MAINHUD_COLORS.surface,
               borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
             }}
-            className="animate-mainhud-strip-wipe absolute top-0 flex flex-col items-center justify-center gap-[8px] px-4"
+            className={`${
+              defusingLatch.isExiting ? 'animate-mainhud-strip-exit' : 'animate-mainhud-strip-wipe'
+            } absolute top-0 flex flex-col items-center justify-center gap-[8px] px-4`}
           >
             <span
               data-testid="mainhud-defuse-timer"
               style={{ ...MAINHUD_TEXT_STYLE, fontSize: '36px', lineHeight: 1 }}
               className="font-extrabold tracking-[0.01em] text-white"
             >
-              {formatDefuseCountdown(defuseRemainingSec)}
+              {defusingLatch.value.countdown}
             </span>
             <span
               style={{ ...MAINHUD_TEXT_STYLE, fontSize: '28px', lineHeight: 1 }}
               className="max-w-full truncate font-extrabold uppercase tracking-[0.02em] text-white"
             >
-              {defuserName}
+              {defusingLatch.value.defuserName}
             </span>
             <span
               style={{ ...MAINHUD_TEXT_STYLE, fontSize: '15px', lineHeight: 1 }}
@@ -253,4 +292,5 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = ({
       </div>
     </HudComponentAnchor>
   );
-};
+});
+MainBombStatusBanner.displayName = 'MainBombStatusBanner';

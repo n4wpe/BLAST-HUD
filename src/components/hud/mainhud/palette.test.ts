@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  MAINHUD_BOMB_POLL_MS,
   MAINHUD_COLORS,
   MAINHUD_GEOMETRY,
   MAINHUD_ONFIRE_THRESHOLD,
@@ -9,6 +10,7 @@ import {
   MAINHUD_REPLAY_GEOMETRY,
   MAINHUD_TABULAR_STYLE,
   MAINHUD_TEXT_STYLE,
+  MAINHUD_TOP_LEFT_CYCLE_MS,
   MAINHUD_URGENT_TIMER_THRESHOLD_SEC,
   computeSeriesPipLayout,
   formatDefuseCountdown,
@@ -17,6 +19,7 @@ import {
   formatMatchPointLabel,
   isMainHudUrgentTimer,
   nextRoundWinLatch,
+  resolveBombPollIntervalMs,
   resolveFreezetimePanelKind,
   resolveLiveVetoStepId,
   resolveMatchPausedState,
@@ -26,6 +29,8 @@ import {
   resolveSideHex,
   resolveTeamWinStreakForSlot,
   resolveTimeoutBannerState,
+  resolveTopLeftHeaderView,
+  toggleTopLeftHeaderView,
 } from './palette';
 import { sanitizeHudMode } from '../../../utils/stagexLogic';
 import { computeHeadshotAvatarImgStyle } from '../../../utils/avatarFraming';
@@ -34,7 +39,7 @@ import { normalizeVetoMapKey } from '../../../utils/mapVetoLogic';
 test('MAINHUD palette and geometry match updated SVG specs', () => {
   assert.equal(MAINHUD_COLORS.surface, '#211739');
   assert.equal(MAINHUD_COLORS.topLeftHeader, '#1E1738');
-  assert.equal(MAINHUD_COLORS.killfeedSurface, 'rgba(33, 23, 57, 0.7)');
+  assert.equal(MAINHUD_COLORS.killfeedSurface, 'rgba(33, 23, 57, 0.9)');
   assert.equal(MAINHUD_COLORS.ct, '#4A7FFC');
   assert.equal(MAINHUD_COLORS.t, '#FC365B');
   assert.equal(MAINHUD_COLORS.money, '#4DCB82');
@@ -261,7 +266,7 @@ test('isMainHudUrgentTimer activates strictly for 1..10s during live unpaused pl
   assert.equal(isMainHudUrgentTimer({ ...base, bombState: 'defusing', remainingSeconds: 5 }), false);
 });
 
-test('resolveRoundWinSide and nextRoundWinLatch hold through freezetime and exit when live', () => {
+test('resolveRoundWinSide and nextRoundWinLatch stay visible during round over and exit at next freezetime', () => {
   assert.equal(
     resolveRoundWinSide({
       mapPhase: 'live',
@@ -304,25 +309,35 @@ test('resolveRoundWinSide and nextRoundWinLatch hold through freezetime and exit
   });
   assert.deepEqual(won, { activeSide: 'left', isExiting: false });
 
-  // Stays latched while freezetime is running
-  const held = nextRoundWinLatch(won, {
+  // Still visible while round remains in over phase
+  const stillOver = nextRoundWinLatch(won, {
+    mapPhase: 'live',
+    roundPhase: 'over',
+    winTeam: 'T',
+    leftSide: 'T',
+    rightSide: 'CT',
+  });
+  assert.deepEqual(stillOver, { activeSide: 'left', isExiting: false });
+
+  // Exits at the start of the next freezetime
+  const exiting = nextRoundWinLatch(stillOver, {
     mapPhase: 'live',
     roundPhase: 'freezetime',
     winTeam: null,
     leftSide: 'T',
     rightSide: 'CT',
   });
-  assert.deepEqual(held, { activeSide: 'left', isExiting: false });
+  assert.deepEqual(exiting, { activeSide: 'left', isExiting: true });
 
-  // Exits when freeze time ends (live phase resumes)
-  const exiting = nextRoundWinLatch(held, {
+  // Remains exiting if transitioning straight to live
+  const exitingLive = nextRoundWinLatch(stillOver, {
     mapPhase: 'live',
     roundPhase: 'live',
     winTeam: null,
     leftSide: 'T',
     rightSide: 'CT',
   });
-  assert.deepEqual(exiting, { activeSide: 'left', isExiting: true });
+  assert.deepEqual(exitingLive, { activeSide: 'left', isExiting: true });
 });
 
 test('newreplay.svg geometry, Radiona font, and sanitizeHudMode HIGHLIGHT/REPLAY contract', () => {
@@ -488,5 +503,24 @@ test('resolveFreezetimePanelKind respects explicit previews, replay mode, and ce
   assert.equal(resolveFreezetimePanelKind({ ...base, showRoundHistory: true, roundWinActiveSide: 'left' }), 'NONE');
   assert.equal(resolveFreezetimePanelKind({ ...base, isReplayMode: true, testFreezetimePanel: 'TEAM_SCOREBOARD' }), 'NONE');
 });
+
+test('top-left header cycles between map veto and tournament info every 35s when veto maps exist', () => {
+  assert.ok(MAINHUD_TOP_LEFT_CYCLE_MS >= 30_000 && MAINHUD_TOP_LEFT_CYCLE_MS <= 40_000);
+  assert.equal(MAINHUD_TOP_LEFT_CYCLE_MS, 35_000);
+  assert.equal(toggleTopLeftHeaderView('veto'), 'tournament');
+  assert.equal(toggleTopLeftHeaderView('tournament'), 'veto');
+  assert.equal(resolveTopLeftHeaderView({ hasVetoMaps: true, cycleView: 'veto' }), 'veto');
+  assert.equal(resolveTopLeftHeaderView({ hasVetoMaps: true, cycleView: 'tournament' }), 'tournament');
+  assert.equal(resolveTopLeftHeaderView({ hasVetoMaps: false, cycleView: 'veto' }), 'tournament');
+});
+
+test('resolveBombPollIntervalMs throttles planted progress polling while keeping defuse timer smooth', () => {
+  assert.equal(MAINHUD_BOMB_POLL_MS.planted, 250);
+  assert.equal(MAINHUD_BOMB_POLL_MS.defusing, 80);
+  assert.equal(resolveBombPollIntervalMs(false), 250);
+  assert.equal(resolveBombPollIntervalMs(true), 80);
+});
+
+
 
 

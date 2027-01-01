@@ -22,7 +22,9 @@ import {
   resolveMatchPausedState,
   resolveSideHex,
   resolveTimeoutBannerState,
+  type MainHudFreezetimePanelKind,
 } from './palette';
+import { usePresenceLatch } from './usePresenceLatch';
 
 export interface MainFreezetimePanelHostProps {
   demoMode: boolean;
@@ -33,7 +35,10 @@ export interface MainFreezetimePanelHostProps {
   rightPlayers: ReadonlyArray<NormalizedPlayer>;
 }
 
-const MainOpenerEfficiencyPanel: React.FC<{ demoMode: boolean }> = ({ demoMode }) => {
+const MainOpenerEfficiencyPanel: React.FC<{ demoMode: boolean; exiting?: boolean }> = ({
+  demoMode,
+  exiting = false,
+}) => {
   const { matchHistory, matchConfig, live, normalizedHud } = useStageX();
 
   const data = useMemo(
@@ -71,6 +76,7 @@ const MainOpenerEfficiencyPanel: React.FC<{ demoMode: boolean }> = ({ demoMode }
     <HudComponentAnchor anchor="top-center" zIndex={26}>
       <section
         data-testid="mainhud-opener-efficiency-panel"
+        data-phase={exiting ? 'exit' : 'enter'}
         style={{
           ...MAINHUD_TEXT_STYLE,
           top: `${MAINHUD_PANEL_GEOMETRY.top}px`,
@@ -79,7 +85,9 @@ const MainOpenerEfficiencyPanel: React.FC<{ demoMode: boolean }> = ({ demoMode }
           borderRadius: `${MAINHUD_PANEL_GEOMETRY.radius}px`,
           backgroundColor: MAINHUD_COLORS.surface,
         }}
-        className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col justify-between px-[42px] pt-[12px] pb-[18px] animate-mainhud-panel-in select-none"
+        className={`mainhud-contain pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col justify-between px-[42px] pt-[12px] pb-[18px] ${
+          exiting ? 'animate-mainhud-panel-exit' : 'animate-mainhud-panel-in'
+        } select-none`}
       >
         <h2
           style={{ ...MAINHUD_TEXT_STYLE, fontSize: '26px', lineHeight: 1 }}
@@ -124,7 +132,8 @@ const MainTeamScoreboardPanel: React.FC<{
   demoMode: boolean;
   leftPlayers: ReadonlyArray<NormalizedPlayer>;
   rightPlayers: ReadonlyArray<NormalizedPlayer>;
-}> = ({ demoMode, leftPlayers, rightPlayers }) => {
+  exiting?: boolean;
+}> = ({ demoMode, leftPlayers, rightPlayers, exiting = false }) => {
   const { normalizedHud } = useStageX();
   const left = normalizedHud.leftTeam;
   const right = normalizedHud.rightTeam;
@@ -154,6 +163,7 @@ const MainTeamScoreboardPanel: React.FC<{
     <HudComponentAnchor anchor="top-center" zIndex={26}>
       <section
         data-testid="mainhud-team-scoreboard-panel"
+        data-phase={exiting ? 'exit' : 'enter'}
         style={{
           ...MAINHUD_TEXT_STYLE,
           top: `${MAINHUD_PANEL_GEOMETRY.top}px`,
@@ -162,7 +172,9 @@ const MainTeamScoreboardPanel: React.FC<{
           borderRadius: `${MAINHUD_PANEL_GEOMETRY.radius}px`,
           backgroundColor: MAINHUD_COLORS.surface,
         }}
-        className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col justify-between px-[21px] pt-[12px] pb-[18px] animate-mainhud-panel-in select-none"
+        className={`mainhud-contain pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col justify-between px-[21px] pt-[12px] pb-[18px] ${
+          exiting ? 'animate-mainhud-panel-exit' : 'animate-mainhud-panel-in'
+        } select-none`}
       >
         <h2
           style={{ ...MAINHUD_TEXT_STYLE, fontSize: '26px', lineHeight: 1 }}
@@ -340,7 +352,8 @@ const MainTopOfScoreboardPanel: React.FC<{
   demoMode: boolean;
   leftPlayers: ReadonlyArray<NormalizedPlayer>;
   rightPlayers: ReadonlyArray<NormalizedPlayer>;
-}> = ({ demoMode, leftPlayers, rightPlayers }) => {
+  exiting?: boolean;
+}> = ({ demoMode, leftPlayers, rightPlayers, exiting = false }) => {
   const { matchHistory, matchConfig, live, normalizedHud } = useStageX();
 
   const data = useMemo(
@@ -369,6 +382,7 @@ const MainTopOfScoreboardPanel: React.FC<{
     <HudComponentAnchor anchor="top-center" zIndex={26}>
       <section
         data-testid="mainhud-top-of-scoreboard-panel"
+        data-phase={exiting ? 'exit' : 'enter'}
         style={{
           ...MAINHUD_TEXT_STYLE,
           top: `${MAINHUD_PANEL_GEOMETRY.top}px`,
@@ -377,7 +391,9 @@ const MainTopOfScoreboardPanel: React.FC<{
           borderRadius: `${MAINHUD_PANEL_GEOMETRY.radius}px`,
           backgroundColor: MAINHUD_COLORS.surface,
         }}
-        className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col justify-between px-[40px] pt-[12px] pb-[18px] animate-mainhud-panel-in select-none"
+        className={`mainhud-contain pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col justify-between px-[40px] pt-[12px] pb-[18px] ${
+          exiting ? 'animate-mainhud-panel-exit' : 'animate-mainhud-panel-in'
+        } select-none`}
       >
         <h2
           style={{ ...MAINHUD_TEXT_STYLE, fontSize: '26px', lineHeight: 1 }}
@@ -468,27 +484,38 @@ export const MainFreezetimePanelHost: React.FC<MainFreezetimePanelHostProps> = (
     roundWinActiveSide,
   });
 
-  if (panelKind === 'OPENER_EFFICIENCY') {
-    return <MainOpenerEfficiencyPanel demoMode={demoMode} />;
+  const panelLatch = usePresenceLatch<Exclude<MainHudFreezetimePanelKind, 'NONE'>>(
+    panelKind === 'NONE' ? null : panelKind,
+    220,
+  );
+
+  if (!panelLatch.mounted || !panelLatch.value) {
+    return null;
   }
-  if (panelKind === 'ROUND_HISTORY') {
-    return <MainRoundHistoryPanel demoMode={demoMode} />;
+
+  if (panelLatch.value === 'OPENER_EFFICIENCY') {
+    return <MainOpenerEfficiencyPanel demoMode={demoMode} exiting={panelLatch.isExiting} />;
   }
-  if (panelKind === 'TEAM_SCOREBOARD') {
+  if (panelLatch.value === 'ROUND_HISTORY') {
+    return <MainRoundHistoryPanel demoMode={demoMode} exiting={panelLatch.isExiting} />;
+  }
+  if (panelLatch.value === 'TEAM_SCOREBOARD') {
     return (
       <MainTeamScoreboardPanel
         demoMode={demoMode}
         leftPlayers={leftPlayers}
         rightPlayers={rightPlayers}
+        exiting={panelLatch.isExiting}
       />
     );
   }
-  if (panelKind === 'TOP_OF_SCOREBOARD') {
+  if (panelLatch.value === 'TOP_OF_SCOREBOARD') {
     return (
       <MainTopOfScoreboardPanel
         demoMode={demoMode}
         leftPlayers={leftPlayers}
         rightPlayers={rightPlayers}
+        exiting={panelLatch.isExiting}
       />
     );
   }

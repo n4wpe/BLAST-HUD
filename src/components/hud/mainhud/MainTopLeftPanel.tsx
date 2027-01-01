@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useStageX } from '../../../context/StageXContext';
 import {
   normalizeVetoMapKey,
@@ -12,15 +12,19 @@ import {
   MAINHUD_COLORS,
   MAINHUD_GEOMETRY,
   MAINHUD_TEXT_STYLE,
+  MAINHUD_TOP_LEFT_CYCLE_MS,
+  type MainHudTopLeftView,
   formatMainHudMapLabel,
   resolveLiveVetoStepId,
+  resolveTopLeftHeaderView,
+  toggleTopLeftHeaderView,
 } from './palette';
 
 export interface MainTopLeftPanelProps {
   highlightMode?: boolean;
 }
 
-export const MainTopLeftPanel: React.FC<MainTopLeftPanelProps> = ({
+export const MainTopLeftPanel: React.FC<MainTopLeftPanelProps> = React.memo(({
   highlightMode = false,
 }) => {
   const { branding, matchConfig, normalizedHud, teams, overlayFlags } = useStageX();
@@ -29,6 +33,25 @@ export const MainTopLeftPanel: React.FC<MainTopLeftPanelProps> = ({
     () => resolveHudSeriesMapSteps(matchConfig.vetoSteps, matchConfig.seriesFormat),
     [matchConfig.vetoSteps, matchConfig.seriesFormat],
   );
+  const hasVetoMaps = vetoMaps.length > 0;
+
+  const [cycleView, setCycleView] = useState<MainHudTopLeftView>('veto');
+  const [hasCycled, setHasCycled] = useState(false);
+
+  useEffect(() => {
+    if (highlightMode || !hasVetoMaps) {
+      setCycleView('veto');
+      setHasCycled(false);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setHasCycled(true);
+      setCycleView((prev) => toggleTopLeftHeaderView(prev));
+    }, MAINHUD_TOP_LEFT_CYCLE_MS);
+    return () => window.clearInterval(timer);
+  }, [highlightMode, hasVetoMaps]);
+
+  const activeView = resolveTopLeftHeaderView({ hasVetoMaps, cycleView });
 
   const teamById = useMemo(() => {
     const map = new Map<string, (typeof teams)[number]>();
@@ -64,101 +87,107 @@ export const MainTopLeftPanel: React.FC<MainTopLeftPanelProps> = ({
         {!highlightMode && (
           <div
             data-testid="mainhud-top-left-header"
+            data-header-view={activeView}
             style={{
               height: `${MAINHUD_GEOMETRY.topLeftHeaderHeight}px`,
               backgroundColor: MAINHUD_COLORS.topLeftHeader,
               borderTopLeftRadius: `${MAINHUD_GEOMETRY.radius}px`,
               borderTopRightRadius: `${MAINHUD_GEOMETRY.radius}px`,
             }}
-            className="flex w-full shrink-0 items-center overflow-hidden"
+            className="mainhud-contain-strict flex w-full shrink-0 items-center overflow-hidden"
           >
-            {vetoMaps.length > 0 && isBo1 ? (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-[4px] px-3">
-                <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/90" style={{ lineHeight: 1 }}>
-                  DECIDER
-                </span>
-                <span className="text-[22px] font-extrabold uppercase tracking-[0.04em] text-white" style={{ lineHeight: 1 }}>
-                  {formatMainHudMapLabel(vetoMaps[0].mapName, false)}
-                </span>
-              </div>
-            ) : vetoMaps.length > 0 ? (
-              <div className="flex h-full w-full items-center">
-                {vetoMaps.map((step, idx) => {
-                  const isDecider = step.action === 'DECIDER';
-                  const isLive = liveStepId === null ? true : step.id === liveStepId;
-                  const pickerTeam = step.teamId ? teamById.get(step.teamId) ?? null : null;
-                  return (
-                    <React.Fragment key={step.id}>
-                      <div
-                        data-testid={`mainhud-map-slot-${idx + 1}`}
-                        data-live={String(isLive)}
-                        style={{
-                          opacity: isLive ? 1 : 0.42,
-                          transition: 'opacity 220ms ease',
-                        }}
-                        className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-[4px] px-1"
-                      >
-                        {isDecider ? (
-                          <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-white" style={{ lineHeight: 1 }}>
-                            DECIDER
-                          </span>
-                        ) : pickerTeam?.logoUrl ? (
-                          <div className="flex h-[26px] w-[30px] items-center justify-center">
-                            <TeamLogo
-                              team={pickerTeam}
-                              size={isBo5 ? 24 : 22}
-                              className="bg-transparent object-contain"
-                            />
-                          </div>
-                        ) : (
-                          <span className="text-[10px] font-bold uppercase text-white/70" style={{ lineHeight: 1 }}>
-                            {pickerTeam?.shortName || 'PICK'}
-                          </span>
-                        )}
-                        <span
-                          style={{ fontSize: isBo5 ? '13px' : '12.5px', lineHeight: 1 }}
-                          className="max-w-full truncate font-extrabold uppercase tracking-[0.03em] text-white"
-                        >
-                          {formatMainHudMapLabel(step.mapName, isBo5)}
-                        </span>
-                      </div>
-                      {idx < vetoMaps.length - 1 && (
-                        <div aria-hidden="true" className="h-[43px] w-[1px] shrink-0 bg-white/85" />
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="flex h-full w-full items-center gap-[10px] px-[16px]">
-                {branding.organizerLogoUrl && (
-                  <img
-                    src={branding.organizerLogoUrl}
-                    alt={branding.tournamentTitle || 'Tournament'}
-                    style={
-                      getLogoColorFilter(branding.organizerLogoColorMode)
-                        ? { filter: getLogoColorFilter(branding.organizerLogoColorMode) }
-                        : undefined
-                    }
-                    className="h-[38px] w-[85px] shrink-0 bg-transparent object-contain"
-                  />
-                )}
-                <div className="flex min-w-0 flex-1 flex-col justify-center gap-[3px]">
-                  <span
-                    className="truncate font-bold uppercase tracking-[0.03em] text-white/95"
-                    style={{ fontSize: '15.5px', lineHeight: 1 }}
-                  >
-                    {(branding.tournamentTitle || 'TOURNAMENT').trim()}
+            <div
+              key={activeView}
+              className={`flex h-full w-full items-center ${hasCycled ? 'animate-mainhud-header-wipe' : ''}`}
+            >
+              {activeView === 'veto' && isBo1 ? (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-[4px] px-3">
+                  <span className="text-[12px] font-extrabold uppercase tracking-[0.12em] text-white/90" style={{ lineHeight: 1 }}>
+                    DECIDER
                   </span>
-                  <span
-                    className="truncate font-extrabold uppercase tracking-[0.02em] text-white"
-                    style={{ fontSize: '23px', lineHeight: 1 }}
-                  >
-                    {(branding.stageSubtitle || formatMainHudMapLabel(fallbackMapName, false)).trim()}
+                  <span className="text-[22px] font-extrabold uppercase tracking-[0.04em] text-white" style={{ lineHeight: 1 }}>
+                    {formatMainHudMapLabel(vetoMaps[0].mapName, false)}
                   </span>
                 </div>
-              </div>
-            )}
+              ) : activeView === 'veto' ? (
+                <div className="flex h-full w-full items-center">
+                  {vetoMaps.map((step, idx) => {
+                    const isDecider = step.action === 'DECIDER';
+                    const isLive = liveStepId === null ? true : step.id === liveStepId;
+                    const pickerTeam = step.teamId ? teamById.get(step.teamId) ?? null : null;
+                    return (
+                      <React.Fragment key={step.id}>
+                        <div
+                          data-testid={`mainhud-map-slot-${idx + 1}`}
+                          data-live={String(isLive)}
+                          style={{
+                            opacity: isLive ? 1 : 0.42,
+                            transition: 'opacity 220ms ease',
+                          }}
+                          className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-[4px] px-1"
+                        >
+                          {isDecider ? (
+                            <span className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-white" style={{ lineHeight: 1 }}>
+                              DECIDER
+                            </span>
+                          ) : pickerTeam?.logoUrl ? (
+                            <div className="flex h-[26px] w-[30px] items-center justify-center">
+                              <TeamLogo
+                                team={pickerTeam}
+                                size={isBo5 ? 24 : 22}
+                                className="bg-transparent object-contain"
+                              />
+                            </div>
+                          ) : (
+                            <span className="text-[10px] font-extrabold uppercase text-white/70" style={{ lineHeight: 1 }}>
+                              {pickerTeam?.shortName || 'PICK'}
+                            </span>
+                          )}
+                          <span
+                            style={{ fontSize: isBo5 ? '13px' : '12.5px', lineHeight: 1 }}
+                            className="max-w-full truncate font-extrabold uppercase tracking-[0.03em] text-white"
+                          >
+                            {formatMainHudMapLabel(step.mapName, isBo5)}
+                          </span>
+                        </div>
+                        {idx < vetoMaps.length - 1 && (
+                          <div aria-hidden="true" className="h-[43px] w-[1px] shrink-0 bg-white/85" />
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex h-full w-full items-center gap-[10px] px-[16px]">
+                  {branding.organizerLogoUrl && (
+                    <img
+                      src={branding.organizerLogoUrl}
+                      alt={branding.tournamentTitle || 'Tournament'}
+                      style={
+                        getLogoColorFilter(branding.organizerLogoColorMode)
+                          ? { filter: getLogoColorFilter(branding.organizerLogoColorMode) }
+                          : undefined
+                      }
+                      className="h-[38px] w-[85px] shrink-0 bg-transparent object-contain"
+                    />
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col justify-center gap-[3px]">
+                    <span
+                      className="truncate font-extrabold uppercase tracking-[0.03em] text-white/95"
+                      style={{ fontSize: '15.5px', lineHeight: 1 }}
+                    >
+                      {(branding.tournamentTitle || 'TOURNAMENT').trim()}
+                    </span>
+                    <span
+                      className="truncate font-extrabold uppercase tracking-[0.02em] text-white"
+                      style={{ fontSize: '23px', lineHeight: 1 }}
+                    >
+                      {(branding.stageSubtitle || formatMainHudMapLabel(fallbackMapName, false)).trim()}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -183,4 +212,5 @@ export const MainTopLeftPanel: React.FC<MainTopLeftPanelProps> = ({
       </div>
     </HudComponentAnchor>
   );
-};
+});
+MainTopLeftPanel.displayName = 'MainTopLeftPanel';

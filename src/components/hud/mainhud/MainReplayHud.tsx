@@ -31,7 +31,7 @@ export const MainReplayBadge: React.FC = () => {
           border: `${MAINHUD_REPLAY_GEOMETRY.badgeBorderWidth}px solid ${MAINHUD_COLORS.t}`,
           boxSizing: 'border-box',
         }}
-        className="pointer-events-none absolute z-30 flex items-center justify-center select-none animate-mainhud-label-in"
+        className="mainhud-contain-strict pointer-events-none absolute z-30 flex items-center justify-center select-none animate-mainhud-label-in"
       >
         <span
           data-testid="mainhud-replay-badge-label"
@@ -103,7 +103,7 @@ export const MainReplayAliveStrip: React.FC<MainReplayAliveStripProps> = ({
             ? { right: `calc(50% + ${centerOffsetPx}px)` }
             : { left: `calc(50% + ${centerOffsetPx}px)` }),
         }}
-        className={`pointer-events-none absolute z-25 flex items-end select-none ${
+        className={`mainhud-contain animate-mainhud-focus-enter pointer-events-none absolute z-25 flex items-end select-none ${
           isLeft ? 'flex-row-reverse' : 'flex-row'
         }`}
       >

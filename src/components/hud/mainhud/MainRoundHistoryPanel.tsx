@@ -10,6 +10,7 @@ import { MAINHUD_COLORS, MAINHUD_PANEL_GEOMETRY, MAINHUD_TEXT_STYLE } from './pa
 
 export interface MainRoundHistoryPanelProps {
   demoMode: boolean;
+  exiting?: boolean;
 }
 
 const WinConditionGlyph: React.FC<{ reason: RoundWinCondition | null }> = ({ reason }) => {
@@ -74,7 +75,10 @@ const RoundColumn: React.FC<{
  * Matches svg/round_history.svg (top: 95px, rx=10, #211739) while keeping every
  * MR12/MR15/OT round box non-overlapping and legible with team logos and white win glyphs.
  */
-export const MainRoundHistoryPanel: React.FC<MainRoundHistoryPanelProps> = ({ demoMode }) => {
+export const MainRoundHistoryPanel: React.FC<MainRoundHistoryPanelProps> = ({
+  demoMode,
+  exiting = false,
+}) => {
   const { normalizedHud, live, overlayFlags, timeoutState } = useStageX();
   const left = normalizedHud.leftTeam;
   const right = normalizedHud.rightTeam;
@@ -124,6 +128,7 @@ export const MainRoundHistoryPanel: React.FC<MainRoundHistoryPanelProps> = ({ de
       <section
         data-testid="mainhud-round-history-panel"
         data-mode={model.mode}
+        data-phase={exiting ? 'exit' : 'enter'}
         style={{
           ...MAINHUD_TEXT_STYLE,
           top: `${MAINHUD_PANEL_GEOMETRY.top}px`,
@@ -132,7 +137,9 @@ export const MainRoundHistoryPanel: React.FC<MainRoundHistoryPanelProps> = ({ de
           borderRadius: `${MAINHUD_PANEL_GEOMETRY.radius}px`,
           backgroundColor: MAINHUD_COLORS.surface,
         }}
-        className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col items-center justify-between px-[20px] pt-[12px] pb-[14px] animate-mainhud-panel-in select-none"
+        className={`mainhud-contain pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col items-center justify-between px-[20px] pt-[12px] pb-[14px] ${
+          exiting ? 'animate-mainhud-panel-exit' : 'animate-mainhud-panel-in'
+        } select-none`}
       >
         <h2
           style={{ ...MAINHUD_TEXT_STYLE, fontSize: '26px', lineHeight: 1 }}

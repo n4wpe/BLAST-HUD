@@ -40,8 +40,8 @@ const MainPlayerCard: React.FC<{
   align: 'left' | 'right';
   isFreezetime: boolean;
   highlightMode: boolean;
-  onSelect: () => void;
-}> = ({ player, side, align, isFreezetime, highlightMode, onSelect }) => {
+  onSelectPlayer: (steamId64: string) => void;
+}> = React.memo(({ player, side, align, isFreezetime, highlightMode, onSelectPlayer }) => {
   const isLeft = align === 'left';
   const isCt = side === 'CT';
   const sideColor = resolveSideHex(side);
@@ -160,7 +160,7 @@ const MainPlayerCard: React.FC<{
     <div className="relative shrink-0">
       <button
         type="button"
-        onClick={onSelect}
+        onClick={() => onSelectPlayer(player.steamId64)}
       data-testid={`player-card-${player.steamId64}`}
       data-alive={String(player.isAlive)}
       data-spectated={String(player.isSpectated)}
@@ -238,17 +238,22 @@ const MainPlayerCard: React.FC<{
           alt={player.alias}
           className="h-full w-full bg-transparent"
           iconClassName="h-[72%] w-[72%] text-white/30"
-          cropMode="headshot"
+          cropMode="headchest"
           cropWidthPx={MAINHUD_GEOMETRY.cardAvatarWidth}
           cropHeightPx={MAINHUD_GEOMETRY.cardAvatarHeight}
+          damageOverlayColor={showDamageState ? MAINHUD_COLORS.damageOverlay : null}
+          damageOverlayTestId={`player-damage-overlay-${player.steamId64}`}
+          flashOverlayOpacity={
+            flashOpacity > 0 ? Math.min(0.86, Math.max(0.28, flashOpacity * 0.9)) : 0
+          }
+          flashOverlayTestId={`player-flash-overlay-${player.steamId64}`}
         />
 
-        {/* #playeravatar(takingdamage) red tint + centered bold -XX */}
+        {/* Unmasked centered -XX damage readout over tinted silhouette */}
         {showDamageState && (
           <div
-            data-testid={`player-damage-overlay-${player.steamId64}`}
-            style={{ backgroundColor: MAINHUD_COLORS.damageOverlay }}
-            className="absolute inset-0 z-10 flex items-center justify-center"
+            data-testid={`player-damage-label-${player.steamId64}`}
+            className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
           >
             <span
               style={{
@@ -263,18 +268,6 @@ const MainPlayerCard: React.FC<{
               -{recentDamage}
             </span>
           </div>
-        )}
-
-        {/* #playeravatar(flashed) bright white flash wash */}
-        {flashOpacity > 0 && (
-          <div
-            data-testid={`player-flash-overlay-${player.steamId64}`}
-            style={{
-              backgroundColor: '#FFFFFF',
-              opacity: Math.min(0.86, Math.max(0.28, flashOpacity * 0.9)),
-            }}
-            className="pointer-events-none absolute inset-0 z-20"
-          />
         )}
       </div>
 
@@ -293,7 +286,7 @@ const MainPlayerCard: React.FC<{
             lineHeight: 1,
             ...(isLeft ? { left: '105px' } : { right: '105px' }),
           }}
-          className="absolute flex items-center truncate font-bold text-white"
+          className="absolute flex items-center truncate font-extrabold text-white"
         >
           {player.alias}
         </span>
@@ -309,7 +302,7 @@ const MainPlayerCard: React.FC<{
               lineHeight: 1,
               ...(isLeft ? { right: '19px' } : { left: '19px' }),
             }}
-            className="absolute flex items-center font-bold text-white"
+            className="absolute flex items-center font-extrabold text-white"
           >
             {player.hp}
           </span>
@@ -336,7 +329,7 @@ const MainPlayerCard: React.FC<{
                 lineHeight: 1,
                 color: MAINHUD_COLORS.money,
               }}
-              className="font-bold whitespace-nowrap"
+              className="font-extrabold whitespace-nowrap"
             >
               $ {player.money}
             </span>
@@ -350,7 +343,7 @@ const MainPlayerCard: React.FC<{
                 lineHeight: 1,
                 color: MAINHUD_COLORS.white,
               }}
-              className={`inline-flex items-center gap-[3px] font-bold whitespace-nowrap ${
+              className={`inline-flex items-center gap-[3px] font-extrabold whitespace-nowrap ${
                 isLeft ? 'flex-row' : 'flex-row-reverse'
               }`}
             >
@@ -361,40 +354,30 @@ const MainPlayerCard: React.FC<{
         </div>
       )}
 
-      {/* Kills & Deaths — visible alive & dead */}
+      {/* Kills & Deaths — visible alive & dead; kills first, then deaths on both sides */}
       <div
         style={{
-          top: '61px',
+          top: '62px',
           ...(isLeft ? { left: '105px' } : { right: '105px' }),
         }}
-        className={`pointer-events-none absolute z-20 flex items-center gap-[18px] ${
-          isLeft ? 'flex-row' : 'flex-row-reverse'
-        }`}
+        className="pointer-events-none absolute z-20 flex flex-row items-center"
       >
-        <span
-          className={`inline-flex items-center gap-[5px] ${
-            isLeft ? 'flex-row' : 'flex-row-reverse'
-          }`}
-        >
+        <span className="inline-flex w-[65px] shrink-0 flex-row items-center gap-[4px]">
           <KillsReticleIcon color={MAINHUD_COLORS.white} sizePx={16} />
           <span
             data-testid={`player-kills-${player.steamId64}`}
             style={{ ...MAINHUD_TEXT_STYLE, fontSize: '14px', lineHeight: 1 }}
-            className="min-w-[18px] font-bold text-white"
+            className="text-left font-extrabold text-white"
           >
             {player.kills}
           </span>
         </span>
-        <span
-          className={`inline-flex items-center gap-[5px] ${
-            isLeft ? 'flex-row' : 'flex-row-reverse'
-          }`}
-        >
+        <span className="inline-flex shrink-0 flex-row items-center gap-[6px]">
           <DeathsEliminationIcon color={MAINHUD_COLORS.white} sizePx={15} />
           <span
             data-testid={`player-deaths-${player.steamId64}`}
             style={{ ...MAINHUD_TEXT_STYLE, fontSize: '14px', lineHeight: 1 }}
-            className="min-w-[16px] font-bold text-white"
+            className="text-left font-extrabold text-white"
           >
             {player.deaths}
           </span>
@@ -509,9 +492,10 @@ const MainPlayerCard: React.FC<{
       )}
     </div>
   );
-};
+});
+MainPlayerCard.displayName = 'MainPlayerCard';
 
-export const MainPlayerRail: React.FC<MainPlayerRailProps> = ({
+export const MainPlayerRail: React.FC<MainPlayerRailProps> = React.memo(({
   players,
   side,
   align,
@@ -532,7 +516,7 @@ export const MainPlayerRail: React.FC<MainPlayerRailProps> = ({
             ? { left: `${MAINHUD_GEOMETRY.railEdgeX}px` }
             : { right: `${MAINHUD_GEOMETRY.railEdgeX}px` }),
         }}
-        className={`pointer-events-none absolute z-20 flex flex-col ${
+        className={`mainhud-contain pointer-events-none absolute z-20 flex flex-col ${
           isLeft ? 'items-start' : 'items-end'
         }`}
       >
@@ -544,10 +528,11 @@ export const MainPlayerRail: React.FC<MainPlayerRailProps> = ({
             align={align}
             isFreezetime={isFreezetime}
             highlightMode={highlightMode}
-            onSelect={() => onSelectPlayer(player.steamId64)}
+            onSelectPlayer={onSelectPlayer}
           />
         ))}
       </div>
     </HudComponentAnchor>
   );
-};
+});
+MainPlayerRail.displayName = 'MainPlayerRail';

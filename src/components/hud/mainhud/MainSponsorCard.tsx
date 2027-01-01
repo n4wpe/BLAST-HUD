@@ -4,7 +4,7 @@ import { getLogoColorFilter } from '../../../utils/logoColorMode';
 import { HudComponentAnchor } from '../HudComponentAnchor';
 import { MAINHUD_COLORS, MAINHUD_GEOMETRY } from './palette';
 
-export const MainSponsorCard: React.FC = () => {
+export const MainSponsorCard: React.FC = React.memo(() => {
   const { branding } = useStageX();
 
   const activeSponsors = useMemo(() => {
@@ -20,19 +20,33 @@ export const MainSponsorCard: React.FC = () => {
     return [];
   }, [branding.sponsorLogos, branding.sponsorLogoUrl, branding.sponsorName]);
 
+  const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
+
+  const validSponsors = useMemo(
+    () => activeSponsors.filter((item) => !failedUrls.has(item.logoUrl)),
+    [activeSponsors, failedUrls],
+  );
+
   const [activeIndex, setActiveIndex] = useState(0);
+  const [hasRotated, setHasRotated] = useState(false);
+
+  useEffect(() => {
+    setFailedUrls(new Set());
+  }, [activeSponsors]);
 
   useEffect(() => {
     setActiveIndex(0);
-    if (activeSponsors.length <= 1) return undefined;
+    setHasRotated(false);
+    if (validSponsors.length <= 1) return undefined;
     const intervalMs = Math.max(3000, branding.sponsorRotationIntervalMs || 8000);
     const id = window.setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % activeSponsors.length);
+      setHasRotated(true);
+      setActiveIndex((prev) => (prev + 1) % validSponsors.length);
     }, intervalMs);
     return () => window.clearInterval(id);
-  }, [activeSponsors.length, branding.sponsorRotationIntervalMs]);
+  }, [validSponsors.length, branding.sponsorRotationIntervalMs]);
 
-  const currentSponsor = activeSponsors[activeIndex % Math.max(1, activeSponsors.length)] ?? null;
+  const currentSponsor = validSponsors[activeIndex % Math.max(1, validSponsors.length)] ?? null;
   const sponsorFilter = getLogoColorFilter(branding.sponsorLogoColorMode);
 
   return (
@@ -47,22 +61,32 @@ export const MainSponsorCard: React.FC = () => {
           backgroundColor: MAINHUD_COLORS.surface,
           borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
         }}
-        className="pointer-events-none absolute z-25 flex items-center justify-center px-[15px] py-[8px] select-none"
+        className="mainhud-contain-strict pointer-events-none absolute z-25 flex items-center justify-center px-[15px] py-[8px] select-none"
       >
         <div className="flex h-[40px] w-[248px] items-center justify-center overflow-hidden">
           {currentSponsor?.logoUrl ? (
             <img
+              key={`${currentSponsor.id}-${currentSponsor.logoUrl}`}
               src={currentSponsor.logoUrl}
               alt={currentSponsor.name || branding.sponsorName || 'Sponsor'}
+              onError={() => {
+                setFailedUrls((prev) => {
+                  const next = new Set(prev);
+                  next.add(currentSponsor.logoUrl);
+                  return next;
+                });
+              }}
               style={sponsorFilter ? { filter: sponsorFilter } : undefined}
-              className="max-h-[40px] max-w-[248px] bg-transparent object-contain"
+              className={`max-h-[40px] max-w-[248px] bg-transparent object-contain ${
+                hasRotated ? 'animate-mainhud-sponsor-wipe' : ''
+              }`}
             />
           ) : branding.sponsorName ? (
-            <span className="truncate text-[16px] font-bold uppercase tracking-[0.06em] text-white">
+            <span className="truncate text-[16px] font-extrabold uppercase tracking-[0.06em] text-white">
               {branding.sponsorName}
             </span>
           ) : (
-            <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/35">
+            <span className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-white/35">
               SPONSOR
             </span>
           )}
@@ -70,4 +94,5 @@ export const MainSponsorCard: React.FC = () => {
       </div>
     </HudComponentAnchor>
   );
-};
+});
+MainSponsorCard.displayName = 'MainSponsorCard';

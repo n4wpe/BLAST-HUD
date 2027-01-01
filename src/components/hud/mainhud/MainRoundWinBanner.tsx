@@ -143,7 +143,7 @@ export const MainRoundWinBanner: React.FC<MainRoundWinBannerProps> = ({
           width: `${MAINHUD_GEOMETRY.scoreboardWidth}px`,
           height: `${MAINHUD_GEOMETRY.roundWinHeight}px`,
         }}
-        className="pointer-events-none absolute left-1/2 z-[29] -translate-x-1/2 select-none"
+        className="mainhud-contain pointer-events-none absolute left-1/2 z-[29] -translate-x-1/2 select-none"
       >
         <div
           key={`${side}-${latch.nonce}`}

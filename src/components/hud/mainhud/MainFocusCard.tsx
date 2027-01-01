@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useStageX } from '../../../context/StageXContext';
 import type { NormalizedPlayer } from '../../../utils/gsiDataHandler';
 import { computeFlashOpacity } from '../../../utils/stagexLogic';
@@ -18,6 +18,7 @@ import {
   MAINHUD_TEXT_STYLE,
   resolveSideHex,
 } from './palette';
+import { usePresenceLatch } from './usePresenceLatch';
 
 export interface MainFocusCardProps {
   player: NormalizedPlayer | null;
@@ -44,7 +45,7 @@ const NO_AMMO_KEYS = new Set([
   'zeusx27',
 ]);
 
-export const MainFocusCard: React.FC<MainFocusCardProps> = ({
+export const MainFocusCard: React.FC<MainFocusCardProps> = React.memo(({
   player,
   allPlayers,
   isFreezetime,
@@ -54,27 +55,44 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
   const { normalizedHud } = useStageX();
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [isVdoCamActive, setIsVdoCamActive] = useState(false);
+  const prevSteamIdRef = useRef<string | null>(player?.steamId64 ?? null);
+  const [hasSwappedPlayer, setHasSwappedPlayer] = useState(false);
+
+  const focusLatch = usePresenceLatch<NormalizedPlayer>(
+    player && !isFreezetime ? player : null,
+    200,
+  );
+  const activePlayer = focusLatch.value;
 
   useEffect(() => {
     setAvatarFailed(false);
-  }, [player?.avatarUrl]);
+  }, [activePlayer?.avatarUrl]);
 
-  if (!player || isFreezetime) {
+  useEffect(() => {
+    const nextId = activePlayer?.steamId64 ?? null;
+    if (prevSteamIdRef.current !== null && nextId !== null && prevSteamIdRef.current !== nextId) {
+      setHasSwappedPlayer(true);
+    }
+    prevSteamIdRef.current = nextId;
+  }, [activePlayer?.steamId64]);
+
+  if (!focusLatch.mounted || !activePlayer) {
     return null;
   }
 
-  const isCt = player.teamSide === 'CT';
-  const sideColor = resolveSideHex(player.teamSide);
-  const cleanWeapon = resolveVpkIconFilename(player.activeWeapon);
+  const renderPlayer = activePlayer;
+  const isCt = renderPlayer.teamSide === 'CT';
+  const sideColor = resolveSideHex(renderPlayer.teamSide);
+  const cleanWeapon = resolveVpkIconFilename(renderPlayer.activeWeapon);
   const showAmmo =
     !NO_AMMO_KEYS.has(cleanWeapon) &&
     !cleanWeapon.includes('knife') &&
     !cleanWeapon.includes('grenade');
 
-  const zeusState = resolvePlayerZeusState(player.weapons, player.activeWeapon);
-  const hasObjective = isCt ? player.hasDefuseKit : player.hasBomb;
-  const utilityLoadout = resolvePlayerUtilityLoadout(player.utility, player.weapons);
-  const grenadeActive = resolveSidebarGrenadeActiveState(player.activeWeapon);
+  const zeusState = resolvePlayerZeusState(renderPlayer.weapons, renderPlayer.activeWeapon);
+  const hasObjective = isCt ? renderPlayer.hasDefuseKit : renderPlayer.hasBomb;
+  const utilityLoadout = resolvePlayerUtilityLoadout(renderPlayer.utility, renderPlayer.weapons);
+  const grenadeActive = resolveSidebarGrenadeActiveState(renderPlayer.activeWeapon);
 
   const utilities: Array<{
     key: string;
@@ -103,7 +121,7 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
     utilities.push({ key: 'dec', weapon: 'decoy', active: grenadeActive.decoyActive });
   }
 
-  const flashOpacity = player.isAlive ? computeFlashOpacity(player.flashed ?? 0) : 0;
+  const flashOpacity = renderPlayer.isAlive ? computeFlashOpacity(renderPlayer.flashed ?? 0) : 0;
   const barHeight =
     MAINHUD_GEOMETRY.focusWingTopHeight + MAINHUD_GEOMETRY.focusWingBottomHeight;
   const containerHeight = isVdoCamActive
@@ -114,15 +132,18 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
     <HudComponentAnchor anchor="bottom-center" zIndex={30}>
       <div
         data-testid="mainhud-focuscard"
-        data-focused-steamid={player.steamId64}
+        data-focused-steamid={renderPlayer.steamId64}
         data-cam-mode={isVdoCamActive ? 'cam' : 'nocam-fallback'}
+        data-phase={focusLatch.isExiting ? 'exit' : 'enter'}
         style={{
           ...MAINHUD_TEXT_STYLE,
           bottom: `${bottomOffsetPx}px`,
           width: `${MAINHUD_GEOMETRY.focusWidth}px`,
           height: `${containerHeight}px`,
         }}
-        className="pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 select-none"
+        className={`mainhud-contain pointer-events-none absolute left-1/2 z-30 -translate-x-1/2 select-none ${
+          focusLatch.isExiting ? 'animate-mainhud-focus-exit' : 'animate-mainhud-focus-enter'
+        }`}
       >
         {/* Bottom Horizontal Wing Bar — seamless 315+315 in no-cam fallback, split 214 + gap + 214 when live cam is active */}
         <div
@@ -144,6 +165,7 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
               className="flex w-full items-center justify-center pr-[12px] pl-[16px]"
             >
               <span
+                key={renderPlayer.steamId64}
                 data-testid="mainhud-focus-alias"
                 style={{
                   ...MAINHUD_TEXT_STYLE,
@@ -151,9 +173,11 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
                   lineHeight: 1,
                   paddingRight: isVdoCamActive ? '0px' : '111px',
                 }}
-                className="truncate font-bold text-white"
+                className={`truncate font-extrabold text-white ${
+                  hasSwappedPlayer ? 'animate-mainhud-focus-swap' : ''
+                }`}
               >
-                {player.alias}
+                {renderPlayer.alias}
               </span>
             </div>
             <div
@@ -231,9 +255,9 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
                 backgroundColor: MAINHUD_COLORS.surface,
                 paddingLeft: isVdoCamActive ? '25px' : '126px',
               }}
-              className="flex w-full items-center justify-start gap-[10px] pr-[14px]"
+              className="relative flex w-full items-center justify-start gap-[22px] pr-[14px]"
             >
-              {/* Exact #heathcross (15x15) from focuscard-nocamfallback.svg */}
+              {/* Exact #heathcross (15x15 at x=1086) from focuscard-nocamfallback.svg */}
               <svg width="15" height="15" viewBox="0 0 15 15" fill="none" className="shrink-0" aria-hidden="true">
                 <rect x="6" y="0" width="3" height="15" fill="#FFFFFF" />
                 <rect x="0" y="6" width="15" height="3" fill="#FFFFFF" />
@@ -245,14 +269,17 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
                   fontSize: '21px',
                   lineHeight: 1,
                 }}
-                className="min-w-[40px] font-bold text-white"
+                className="min-w-[40px] font-extrabold text-white"
               >
-                {player.isAlive ? player.hp : 0}
+                {renderPlayer.isAlive ? renderPlayer.hp : 0}
               </span>
-              {player.isAlive && player.armor > 0 && (
-                <div className="ml-[8px] flex items-center">
+              {renderPlayer.isAlive && renderPlayer.armor > 0 && (
+                <div
+                  style={{ left: isVdoCamActive ? '120px' : '221px' }}
+                  className="absolute flex items-center"
+                >
                   <HudSvgMaskIcon
-                    src={player.helmet ? '/icons/kevlar-helmet.svg' : '/icons/kevlar.svg'}
+                    src={renderPlayer.helmet ? '/icons/kevlar-helmet.svg' : '/icons/kevlar.svg'}
                     color={MAINHUD_COLORS.white}
                     widthPx={16}
                     heightPx={17}
@@ -270,7 +297,7 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
               className="flex w-full items-center justify-start pr-[14px]"
             >
               {showAmmo && (
-                <div data-testid="mainhud-focus-ammo" className="flex items-center gap-[12px]">
+                <div data-testid="mainhud-focus-ammo" className="flex items-center gap-[21px]">
                   {/* Exact #bulletsvg (14x16) from focuscard-nocamfallback.svg */}
                   <svg width="14" height="16" viewBox="0 0 14 16" fill="none" className="shrink-0" aria-hidden="true">
                     <rect x="0" y="14" width="6" height="2" fill="#FFFFFF" />
@@ -286,9 +313,9 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
                       fontSize: '21px',
                       lineHeight: 1,
                     }}
-                    className="font-bold text-white"
+                    className="font-extrabold text-white"
                   >
-                    {player.ammoClip}/{player.ammoReserve}
+                    {renderPlayer.ammoClip}/{renderPlayer.ammoReserve}
                   </span>
                 </div>
               )}
@@ -326,7 +353,7 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
         >
           <VdoNinjaCamFrame
             players={allPlayers.length > 0 ? allPlayers : normalizedHud.players1To10}
-            focusedPlayer={player}
+            focusedPlayer={renderPlayer}
             isCardVisible
             embedded={embedded}
             suppressCamFrame={!isVdoCamActive}
@@ -334,15 +361,18 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
           />
 
           {/* focuscard-nocamfallback.svg cutout portrait rising above the solid wing bar */}
-          {!isVdoCamActive && player.avatarUrl && !avatarFailed ? (
+          {!isVdoCamActive && renderPlayer.avatarUrl && !avatarFailed ? (
             <img
-              src={player.avatarUrl}
-              alt={player.alias}
+              key={renderPlayer.steamId64}
+              src={renderPlayer.avatarUrl}
+              alt={renderPlayer.alias}
               onError={() => setAvatarFailed(true)}
               style={{
-                filter: player.isAlive ? 'none' : 'grayscale(1) brightness(0.75)',
+                filter: renderPlayer.isAlive ? 'none' : 'grayscale(1) brightness(0.75)',
               }}
-              className="h-full w-full bg-transparent object-contain object-bottom"
+              className={`h-full w-full bg-transparent object-contain object-bottom ${
+                hasSwappedPlayer ? 'animate-mainhud-focus-swap' : ''
+              }`}
             />
           ) : null}
 
@@ -358,4 +388,5 @@ export const MainFocusCard: React.FC<MainFocusCardProps> = ({
       </div>
     </HudComponentAnchor>
   );
-};
+});
+MainFocusCard.displayName = 'MainFocusCard';
