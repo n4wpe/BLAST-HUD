@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Swords,
   Trash2,
+  Trophy,
   Users,
 } from 'lucide-react';
 import { useStageX } from '../../context/StageXContext';
@@ -47,8 +48,8 @@ import { ForfeitControlCard } from './ForfeitControlCard';
 import { HudDisplayOptionsPanel } from './HudDisplayOptionsPanel';
 import { TournamentInfoCard } from './TournamentInfoCard';
 
-type MatchDeckId = 'setup' | 'veto';
-const MATCH_SUBNAV_IDS: readonly MatchDeckId[] = ['setup', 'veto'] as const;
+type MatchDeckId = 'setup' | 'veto' | 'tournament';
+const MATCH_SUBNAV_IDS: readonly MatchDeckId[] = ['setup', 'veto', 'tournament'] as const;
 
 export function MatchOverlaysTab() {
   const {
@@ -125,6 +126,12 @@ export function MatchOverlaysTab() {
       icon: ListChecks,
       badge: matchConfig.vetoSteps.length,
       accent: 'cyan',
+    },
+    {
+      id: 'tournament',
+      label: tr('Tournament Info', '赛事信息'),
+      icon: Trophy,
+      accent: 'amber',
     },
   ];
 
@@ -625,10 +632,6 @@ export function MatchOverlaysTab() {
               </div>
             </div>
           </section>
-
-          <div className="lg:col-span-2">
-            <TournamentInfoCard />
-          </div>
 
           <div className="lg:col-span-2">
             <ForfeitControlCard testId="match-setup-forfeit-card" />
@@ -1201,6 +1204,13 @@ export function MatchOverlaysTab() {
             </table>
           </div>
         </section>
+        </div>
+        )}
+
+        {/* Deck 3: Standalone Tournament Info & Branding Logos */}
+        {activeDeck === 'tournament' && (
+        <div data-testid="match-deck-tournament" className="space-y-4">
+          <TournamentInfoCard />
         </div>
         )}
       </div>

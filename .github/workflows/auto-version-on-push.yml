@@ -195,12 +195,31 @@ jobs:
         run: |
           $tag = "${{ needs.bump-version.outputs.tag }}"
           $title = "BLAST HUD ${{ needs.bump-version.outputs.version }}"
-          gh release create $tag `
-            "release/BLAST-HUD-Setup.exe" `
-            "release/BLAST-HUD-Portable.exe" `
-            --title $title `
-            --notes-file "release-notes.md" `
-            --latest
+          $repo = "${{ github.repository }}"
+          $exists = $false
+          gh release view $tag --repo $repo *> $null
+          if ($LASTEXITCODE -eq 0) { $exists = $true }
+          if ($exists) {
+            gh release upload $tag `
+              "release/BLAST-HUD-Setup.exe" `
+              "release/BLAST-HUD-Portable.exe" `
+              --clobber `
+              --repo $repo
+            gh release edit $tag `
+              --title $title `
+              --notes-file "release-notes.md" `
+              --draft=false `
+              --latest `
+              --repo $repo
+          } else {
+            gh release create $tag `
+              "release/BLAST-HUD-Setup.exe" `
+              "release/BLAST-HUD-Portable.exe" `
+              --title $title `
+              --notes-file "release-notes.md" `
+              --latest `
+              --repo $repo
+          }
 
   fallback-draft-release:
     name: Create Draft Release (Fallback if Desktop Build Fails)
@@ -243,7 +262,17 @@ jobs:
         run: |
           TAG="${{ needs.bump-version.outputs.tag }}"
           VERSION="${{ needs.bump-version.outputs.version }}"
-          gh release create "${TAG}" \
-            --draft \
-            --title "BLAST HUD ${VERSION}" \
-            --notes-file release-notes.md
+          REPO="${{ github.repository }}"
+          if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" \
+              --draft \
+              --title "BLAST HUD ${VERSION}" \
+              --notes-file release-notes.md \
+              --repo "${REPO}"
+          else
+            gh release create "${TAG}" \
+              --draft \
+              --title "BLAST HUD ${VERSION}" \
+              --notes-file release-notes.md \
+              --repo "${REPO}"
+          fi
