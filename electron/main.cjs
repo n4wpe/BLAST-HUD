@@ -352,7 +352,7 @@ function getIconPath() {
   const root = getAppRoot();
   const candidates = [
     path.join(root, 'public', 'favicon.ico'),
-    path.join(root, 'public', 'sx.png'),
+    path.join(root, 'public', 'blast.png'),
   ];
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;
@@ -659,7 +659,7 @@ function createSplashWindow() {
 <body>
   <div class="card">
     <div class="eyebrow">CS2 Broadcast Suite</div>
-    <h1>STAGEX HUD</h1>
+    <h1>BLAST HUD</h1>
     <p>Starting local broadcast engine &amp; GSI receiver...<br/>正在启动本地直播引擎，请稍候...</p>
     <div class="bar"><span></span></div>
   </div>
@@ -681,7 +681,7 @@ function createMainWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 680,
-    title: 'StageX HUD — CS2 Broadcast Director',
+    title: 'BLAST HUD — CS2 Broadcast Director',
     backgroundColor: '#090C12',
     icon,
     show: false,
@@ -889,7 +889,7 @@ function createMainWindow() {
         hasShownTrayBalloon = true;
         try {
           tray.displayBalloon({
-            title: 'StageX HUD is still running',
+            title: 'BLAST HUD is still running',
             content:
               'Minimized to system tray to keep CS2 GSI and OBS HUD live. Right-click the tray icon to quit.',
           });
@@ -993,16 +993,16 @@ function refreshTrayMenu() {
     },
     { type: 'separator' },
     {
-      label: `StageX HUD v${app.getVersion()} (Port ${activePort})`,
+      label: `BLAST HUD v${app.getVersion()} (Port ${activePort})`,
       enabled: false,
     },
     {
-      label: 'Quit StageX HUD',
+      label: 'Quit BLAST HUD',
       click: () => quitApp(),
     },
   ];
   tray.setContextMenu(Menu.buildFromTemplate(template));
-  tray.setToolTip(`StageX HUD — GSI & OBS Broadcast Running (Port ${activePort})`);
+  tray.setToolTip(`BLAST HUD — GSI & OBS Broadcast Running (Port ${activePort})`);
 }
 
 function createTray() {
@@ -1040,7 +1040,7 @@ function openHudPreviewWindow(routePath = '/hud?obs=true') {
     height: 720,
     minWidth: 640,
     minHeight: 360,
-    title: 'StageX HUD Preview (16:9)',
+    title: 'BLAST HUD Preview (16:9)',
     backgroundColor: '#090C12',
     icon: getIconPath(),
     autoHideMenuBar: true,
@@ -1171,7 +1171,7 @@ function openHudOverlayWindow(_routePath = HUD_OVERLAY_DEFAULT_ROUTE) {
     fullscreenable: false,
     hasShadow: false,
     backgroundColor: '#00000000',
-    title: 'StageX HUD Overlay',
+    title: 'BLAST HUD Overlay',
     icon: getIconPath(),
     show: false,
     webPreferences: {
@@ -1371,7 +1371,7 @@ async function openChineseSetupGuidePdf() {
 function installAppMenu() {
   const template = [
     {
-      label: 'StageX',
+      label: 'BLAST HUD',
       submenu: [
         {
           label: 'Toggle In-Game HUD Overlay',
@@ -1404,7 +1404,7 @@ function installAppMenu() {
               await dialog.showMessageBox(mainWindow || undefined, {
                 type: 'info',
                 title: 'CS2 GSI Installed',
-                message: 'StageX GSI configuration installed successfully.',
+                message: 'BLAST HUD GSI configuration installed successfully.',
                 detail: `${result.path}\n\nPlease restart CS2 if it is currently running.`,
               });
             } else if (!result.canceled && result.error) {
@@ -1444,7 +1444,7 @@ function installAppMenu() {
           enabled: false,
         },
         {
-          label: 'Quit StageX HUD',
+          label: 'Quit BLAST HUD',
           accelerator: 'CmdOrCtrl+Q',
           click: () => quitApp(),
         },
@@ -1598,8 +1598,8 @@ if (!gotSingleInstanceLock) {
       }
       await dialog.showMessageBox({
         type: 'error',
-        title: 'StageX HUD Startup Error',
-        message: 'StageX HUD failed to start its local broadcast server.',
+        title: 'BLAST HUD Startup Error',
+        message: 'BLAST HUD failed to start its local broadcast server.',
         detail: err instanceof Error ? err.message : String(err),
       });
       quitApp();

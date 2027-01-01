@@ -309,8 +309,17 @@ export function TopSwitcherBar({
           }`}
         >
           {!isCollapsed ? (
-            <span className="font-display text-[15px] font-bold tracking-[0.12em] text-[#0F172A] whitespace-nowrap leading-none">
-              STAGEX
+            <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#0B0E17] p-1">
+                <img
+                  src="/blast.png"
+                  alt="BLAST HUD"
+                  className="h-full w-full bg-transparent object-contain"
+                />
+              </span>
+              <span className="font-display text-[14px] font-bold tracking-[0.08em] text-[#0F172A] leading-none">
+                BLAST HUD
+              </span>
             </span>
           ) : (
             <button

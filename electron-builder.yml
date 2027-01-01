@@ -1,6 +1,6 @@
-appId: com.stagex.hud
-productName: StageX HUD
-copyright: Copyright © 2026 StageX Broadcast Suite
+appId: com.blast.hud
+productName: BLAST HUD
+copyright: Copyright © 2026 BLAST HUD
 asar: false
 
 directories:
@@ -45,7 +45,7 @@ win:
     - target: nsis
       arch:
         - x64
-  artifactName: StageX-HUD-Setup.exe
+  artifactName: BLAST-HUD-Setup.exe
 
 nsis:
   oneClick: false
@@ -53,7 +53,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: StageX HUD
+  shortcutName: BLAST HUD
   runAfterFinish: true
   include: electron/installer.nsh
   installerLanguages:
@@ -62,4 +62,4 @@ nsis:
   displayLanguageSelector: false
 
 portable:
-  artifactName: StageX-HUD-Portable.exe
+  artifactName: BLAST-HUD-Portable.exe

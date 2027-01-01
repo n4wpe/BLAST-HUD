@@ -42,7 +42,7 @@ test('rolls forward patch notes from failed/draft builds into the next successfu
         '## 1.0.11 Patch Notes',
         '',
         '- New Features & Improvements',
-        '  - *Maintenance*: General maintenance and stability improvements for StageX HUD 1.0.11.',
+        '  - *Maintenance*: General maintenance and stability improvements for BLAST HUD 1.0.11.',
       ].join('\n'),
     },
     {
@@ -76,7 +76,7 @@ test('rolls forward patch notes from failed/draft builds into the next successfu
   assert.match(md, /\*Pitch Black HUD Surfaces\*: Removed hidden blue fallback textures\./);
   assert.match(md, /Declare NSIS installer variables before customWelcomePage/);
   assert.doesNotMatch(md, /Draft Release:/);
-  assert.doesNotMatch(md, /General maintenance and stability improvements for StageX HUD 1\.0\.11/);
+  assert.doesNotMatch(md, /General maintenance and stability improvements for BLAST HUD 1\.0\.11/);
   assert.match(md, /\*\*Full Changelog:\*\* https:\/\/github\.com\/n4wpe\/StageX\/compare\/1\.0\.9\.\.\.1\.0\.13/);
 });
 
@@ -127,7 +127,7 @@ test('merges curated PATCH_NOTES.md sections from failed versions together with 
     { tag_name: '1.0.9', draft: false, prerelease: false, body: 'published' },
   ];
   const patchNotesMarkdown = [
-    '# StageX HUD Patch Notes',
+    '# BLAST HUD Patch Notes',
     '',
     '## 1.0.10',
     '',
@@ -164,7 +164,7 @@ test('renders curated intro paragraphs at top and supports ## Unreleased fallbac
     { tag_name: '1.1.8', draft: false, prerelease: false, body: 'published' },
   ];
   const patchNotesMarkdown = [
-    '# StageX HUD Patch Notes',
+    '# BLAST HUD Patch Notes',
     '',
     '## Unreleased',
     '',

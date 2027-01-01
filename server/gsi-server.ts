@@ -8202,6 +8202,7 @@ async function startServer() {
         req.path.startsWith('/minimaps/') ||
         req.path.startsWith('/docs/') ||
         req.path.startsWith('/bghud/') ||
+        req.path === '/blast.png' ||
         req.path === '/sx.png' ||
         req.path === '/favicon.ico' ||
         req.path === '/scenebg.png' ||

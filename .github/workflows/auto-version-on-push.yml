@@ -151,8 +151,8 @@ jobs:
           }
 
           if ($missing.Count -gt 0) {
-            Write-Host "No full VITE_FIREBASE_* override found in GitHub Secrets/Variables; using built-in public config (stagex-ezreal)."
-            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### Firebase Cloud Sync`n- **Status:** Enabled via built-in config (``stagex-ezreal``)`n- **Override vars not set:** ``$($missing -join ', ')``" -Encoding utf8
+            Write-Host "No full VITE_FIREBASE_* override found in GitHub Secrets/Variables; skipping optional Firebase override."
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### Firebase Cloud Sync`n- **Status:** Optional override not set`n- **Override vars not set:** ``$($missing -join ', ')``" -Encoding utf8
             exit 0
           }
 
@@ -165,17 +165,17 @@ jobs:
           Write-Host "Firebase Cloud Sync config loaded for project: $($pairs['VITE_FIREBASE_PROJECT_ID'])"
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### Firebase Cloud Sync`n- **Status:** Enabled (``$($pairs['VITE_FIREBASE_PROJECT_ID'])``)" -Encoding utf8
 
-      - name: Build StageX Web + Server bundle
+      - name: Build BLAST HUD Web + Server bundle
         shell: pwsh
         run: npm run build
 
-      - name: Build StageX-HUD-Setup.exe (NSIS Installer)
+      - name: Build BLAST-HUD-Setup.exe (NSIS Installer)
         shell: pwsh
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --win nsis --x64 --publish never
 
-      - name: Build StageX-HUD-Portable.exe (Portable)
+      - name: Build BLAST-HUD-Portable.exe (Portable)
         shell: pwsh
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -184,9 +184,9 @@ jobs:
       - name: Verify built executables exist
         shell: pwsh
         run: |
-          if (-not (Test-Path "release/StageX-HUD-Setup.exe")) { throw "Missing release/StageX-HUD-Setup.exe" }
-          if (-not (Test-Path "release/StageX-HUD-Portable.exe")) { throw "Missing release/StageX-HUD-Portable.exe" }
-          Get-Item "release/StageX-HUD-Setup.exe", "release/StageX-HUD-Portable.exe" | Format-Table Name, Length
+          if (-not (Test-Path "release/BLAST-HUD-Setup.exe")) { throw "Missing release/BLAST-HUD-Setup.exe" }
+          if (-not (Test-Path "release/BLAST-HUD-Portable.exe")) { throw "Missing release/BLAST-HUD-Portable.exe" }
+          Get-Item "release/BLAST-HUD-Setup.exe", "release/BLAST-HUD-Portable.exe" | Format-Table Name, Length
 
       - name: Publish GitHub Release with Windows Desktop Apps
         shell: pwsh
@@ -194,10 +194,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = "${{ needs.bump-version.outputs.tag }}"
-          $title = "${{ needs.bump-version.outputs.version }}"
+          $title = "BLAST HUD ${{ needs.bump-version.outputs.version }}"
           gh release create $tag `
-            "release/StageX-HUD-Setup.exe" `
-            "release/StageX-HUD-Portable.exe" `
+            "release/BLAST-HUD-Setup.exe" `
+            "release/BLAST-HUD-Portable.exe" `
             --title $title `
             --notes-file "release-notes.md" `
             --latest
@@ -245,5 +245,5 @@ jobs:
           VERSION="${{ needs.bump-version.outputs.version }}"
           gh release create "${TAG}" \
             --draft \
-            --title "${VERSION}" \
+            --title "BLAST HUD ${VERSION}" \
             --notes-file release-notes.md

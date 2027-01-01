@@ -1,4 +1,4 @@
-; StageX HUD — Smart Existing-Installation Detection & In-Place Update Flow (NSIS)
+; BLAST HUD — Smart Existing-Installation Detection & In-Place Update Flow (NSIS)
 ; Included by electron-builder via nsis.include in electron-builder.yml.
 ; Fresh installs keep the normal setup wizard; existing installations are
 ; automatically detected and switched into an in-place update flow that skips
@@ -68,6 +68,9 @@
     !insertmacro STAGEX_CHECK_EXISTING_DIR "$R2" HKLM
 
     ; 3. Check common default install folders in case an older copy lacks registry metadata
+    !insertmacro STAGEX_CHECK_EXISTING_DIR "$LOCALAPPDATA\Programs\BLAST HUD" HKCU
+    !insertmacro STAGEX_CHECK_EXISTING_DIR "$LOCALAPPDATA\Programs\blast-hud" HKCU
+    !insertmacro STAGEX_CHECK_EXISTING_DIR "$PROGRAMFILES64\BLAST HUD" HKLM
     !insertmacro STAGEX_CHECK_EXISTING_DIR "$LOCALAPPDATA\Programs\StageX HUD" HKCU
     !insertmacro STAGEX_CHECK_EXISTING_DIR "$LOCALAPPDATA\Programs\stagex-hud" HKCU
     !insertmacro STAGEX_CHECK_EXISTING_DIR "$PROGRAMFILES64\StageX HUD" HKLM

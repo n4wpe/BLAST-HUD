@@ -112,7 +112,7 @@ export function parseStructuredPatchSection(sectionMarkdown) {
     if (bulletMatch) {
       const bulletBody = bulletMatch[1].trim();
       // Ignore auto-generated fallback maintenance placeholder when rolling forward
-      if (/^\*Maintenance\*:\s*General maintenance and stability improvements for StageX HUD/i.test(bulletBody)) {
+      if (/^\*Maintenance\*:\s*General maintenance and stability improvements for (?:BLAST|StageX) HUD/i.test(bulletBody)) {
         continue;
       }
       const formatted = `  - ${bulletBody}`;
@@ -429,7 +429,7 @@ export function generateReleaseNotes({
   const lines = [];
   if (draftFallback) {
     lines.push(
-      '> **Draft Release:** The automated Windows desktop build did not complete for this push. Build `StageX-HUD-Setup.exe` and `StageX-HUD-Portable.exe` locally (`npm run electron:build:win` and `npm run electron:build:portable`), attach both files below, and click **Publish release**.',
+      '> **Draft Release:** The automated Windows desktop build did not complete for this push. Build `BLAST-HUD-Setup.exe` and `BLAST-HUD-Portable.exe` locally (`npm run electron:build:win` and `npm run electron:build:portable`), attach both files below, and click **Publish release**.',
       '',
     );
   }
@@ -466,7 +466,7 @@ export function generateReleaseNotes({
   if (introLines.length === 0 && features.length === 0 && fixes.length === 0 && allExtraLines.length === 0) {
     lines.push(
       '- New Features & Improvements',
-      `  - *Maintenance*: General maintenance and stability improvements for StageX HUD ${cleanVer}.`,
+      `  - *Maintenance*: General maintenance and stability improvements for BLAST HUD ${cleanVer}.`,
     );
   }
 
