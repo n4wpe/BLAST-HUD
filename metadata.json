@@ -1,0 +1,8 @@
+{
+  "name": "BLAST HUD",
+  "description": "Professional CS2 broadcast HUD and producer manager featuring a live GSI simulator and real-time tournament control tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

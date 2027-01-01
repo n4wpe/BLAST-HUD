@@ -1,0 +1,186 @@
+import React, { useMemo } from 'react';
+import { useStageX } from '../../../context/StageXContext';
+import {
+  normalizeVetoMapKey,
+  resolveHudSeriesMapSteps,
+} from '../../../utils/mapVetoLogic';
+import { getLogoColorFilter } from '../../../utils/logoColorMode';
+import { TeamLogo } from '../../shared/TeamLogo';
+import { BroadcastMinimap } from '../BroadcastMinimap';
+import { HudComponentAnchor } from '../HudComponentAnchor';
+import {
+  MAINHUD_COLORS,
+  MAINHUD_GEOMETRY,
+  MAINHUD_TEXT_STYLE,
+  formatMainHudMapLabel,
+  resolveLiveVetoStepId,
+} from './palette';
+
+export interface MainTopLeftPanelProps {
+  highlightMode?: boolean;
+}
+
+export const MainTopLeftPanel: React.FC<MainTopLeftPanelProps> = ({
+  highlightMode = false,
+}) => {
+  const { branding, matchConfig, normalizedHud, teams, overlayFlags } = useStageX();
+
+  const vetoMaps = useMemo(
+    () => resolveHudSeriesMapSteps(matchConfig.vetoSteps, matchConfig.seriesFormat),
+    [matchConfig.vetoSteps, matchConfig.seriesFormat],
+  );
+
+  const teamById = useMemo(() => {
+    const map = new Map<string, (typeof teams)[number]>();
+    for (const t of teams) {
+      map.set(t.id, t);
+    }
+    return map;
+  }, [teams]);
+
+  const seriesFormat = matchConfig.seriesFormat.trim().toUpperCase();
+  const isBo1 = seriesFormat === 'BO1' || vetoMaps.length === 1;
+  const isBo5 = seriesFormat === 'BO5' || vetoMaps.length >= 4;
+  const fallbackMapName =
+    normalizedHud.normalizedMapName || matchConfig.currentMapName || 'MIRAGE';
+  const liveStepId = useMemo(
+    () => resolveLiveVetoStepId(vetoMaps, fallbackMapName, normalizeVetoMapKey),
+    [vetoMaps, fallbackMapName],
+  );
+
+  return (
+    <HudComponentAnchor anchor="top-left" zIndex={20}>
+      <div
+        data-testid="mainhud-top-left"
+        style={{
+          ...MAINHUD_TEXT_STYLE,
+          left: `${MAINHUD_GEOMETRY.topLeftX}px`,
+          top: `${MAINHUD_GEOMETRY.topLeftY}px`,
+          width: `${MAINHUD_GEOMETRY.topLeftWidth}px`,
+        }}
+        className="pointer-events-none absolute z-20 flex flex-col select-none"
+      >
+        {/* Header: hidden in Highlight HUD; otherwise 362x60 #1E1738 */}
+        {!highlightMode && (
+          <div
+            data-testid="mainhud-top-left-header"
+            style={{
+              height: `${MAINHUD_GEOMETRY.topLeftHeaderHeight}px`,
+              backgroundColor: MAINHUD_COLORS.topLeftHeader,
+              borderTopLeftRadius: `${MAINHUD_GEOMETRY.radius}px`,
+              borderTopRightRadius: `${MAINHUD_GEOMETRY.radius}px`,
+            }}
+            className="flex w-full shrink-0 items-center overflow-hidden"
+          >
+            {vetoMaps.length > 0 && isBo1 ? (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-[4px] px-3">
+                <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/90" style={{ lineHeight: 1 }}>
+                  DECIDER
+                </span>
+                <span className="text-[22px] font-extrabold uppercase tracking-[0.04em] text-white" style={{ lineHeight: 1 }}>
+                  {formatMainHudMapLabel(vetoMaps[0].mapName, false)}
+                </span>
+              </div>
+            ) : vetoMaps.length > 0 ? (
+              <div className="flex h-full w-full items-center">
+                {vetoMaps.map((step, idx) => {
+                  const isDecider = step.action === 'DECIDER';
+                  const isLive = liveStepId === null ? true : step.id === liveStepId;
+                  const pickerTeam = step.teamId ? teamById.get(step.teamId) ?? null : null;
+                  return (
+                    <React.Fragment key={step.id}>
+                      <div
+                        data-testid={`mainhud-map-slot-${idx + 1}`}
+                        data-live={String(isLive)}
+                        style={{
+                          opacity: isLive ? 1 : 0.42,
+                          transition: 'opacity 220ms ease',
+                        }}
+                        className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-[4px] px-1"
+                      >
+                        {isDecider ? (
+                          <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-white" style={{ lineHeight: 1 }}>
+                            DECIDER
+                          </span>
+                        ) : pickerTeam?.logoUrl ? (
+                          <div className="flex h-[26px] w-[30px] items-center justify-center">
+                            <TeamLogo
+                              team={pickerTeam}
+                              size={isBo5 ? 24 : 22}
+                              className="bg-transparent object-contain"
+                            />
+                          </div>
+                        ) : (
+                          <span className="text-[10px] font-bold uppercase text-white/70" style={{ lineHeight: 1 }}>
+                            {pickerTeam?.shortName || 'PICK'}
+                          </span>
+                        )}
+                        <span
+                          style={{ fontSize: isBo5 ? '13px' : '12.5px', lineHeight: 1 }}
+                          className="max-w-full truncate font-extrabold uppercase tracking-[0.03em] text-white"
+                        >
+                          {formatMainHudMapLabel(step.mapName, isBo5)}
+                        </span>
+                      </div>
+                      {idx < vetoMaps.length - 1 && (
+                        <div aria-hidden="true" className="h-[43px] w-[1px] shrink-0 bg-white/85" />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex h-full w-full items-center gap-[10px] px-[16px]">
+                {branding.organizerLogoUrl && (
+                  <img
+                    src={branding.organizerLogoUrl}
+                    alt={branding.tournamentTitle || 'Tournament'}
+                    style={
+                      getLogoColorFilter(branding.organizerLogoColorMode)
+                        ? { filter: getLogoColorFilter(branding.organizerLogoColorMode) }
+                        : undefined
+                    }
+                    className="h-[38px] w-[85px] shrink-0 bg-transparent object-contain"
+                  />
+                )}
+                <div className="flex min-w-0 flex-1 flex-col justify-center gap-[3px]">
+                  <span
+                    className="truncate font-bold uppercase tracking-[0.03em] text-white/95"
+                    style={{ fontSize: '15.5px', lineHeight: 1 }}
+                  >
+                    {(branding.tournamentTitle || 'TOURNAMENT').trim()}
+                  </span>
+                  <span
+                    className="truncate font-extrabold uppercase tracking-[0.02em] text-white"
+                    style={{ fontSize: '23px', lineHeight: 1 }}
+                  >
+                    {(branding.stageSubtitle || formatMainHudMapLabel(fallbackMapName, false)).trim()}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Minimap Radar Box (362x337, rgba(0,0,0,0.7)); all 4 corners rounded in Highlight HUD */}
+        {(overlayFlags.showRadar ?? true) && (
+          <div
+            data-testid="mainhud-minimap"
+            style={{
+              width: `${MAINHUD_GEOMETRY.topLeftWidth}px`,
+              height: `${MAINHUD_GEOMETRY.radarHeight}px`,
+              backgroundColor: MAINHUD_COLORS.radarBackdrop,
+              borderTopLeftRadius: highlightMode ? `${MAINHUD_GEOMETRY.radius}px` : 0,
+              borderTopRightRadius: highlightMode ? `${MAINHUD_GEOMETRY.radius}px` : 0,
+              borderBottomLeftRadius: `${MAINHUD_GEOMETRY.radius}px`,
+              borderBottomRightRadius: `${MAINHUD_GEOMETRY.radius}px`,
+            }}
+            className="relative flex items-center justify-center overflow-hidden"
+          >
+            <BroadcastMinimap sizePx={MAINHUD_GEOMETRY.radarHeight} hideHeaderBar />
+          </div>
+        )}
+      </div>
+    </HudComponentAnchor>
+  );
+};
