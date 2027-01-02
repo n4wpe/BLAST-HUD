@@ -610,12 +610,36 @@ test('resolveMatchPointBanner handles previews, live point resolution, and confl
     { side: 'left', kind: 'CHAMPIONSHIP', label: 'CHAMPIONSHIP POINT', fontSizePx: 20 },
   );
 
+  // Retracts as soon as freezetime ends (live or over)
+  assert.equal(
+    resolveMatchPointBanner({
+      leftCalloutTop: 'CHAMPIONSHIP',
+      rightCalloutTop: null,
+      mapPhase: 'live',
+      roundPhase: 'live',
+      isMatchPaused: false,
+      timeoutActive: false,
+    }).side,
+    null,
+  );
+  assert.equal(
+    resolveMatchPointBanner({
+      leftCalloutTop: 'MAP',
+      rightCalloutTop: null,
+      mapPhase: 'live',
+      roundPhase: 'over',
+      isMatchPaused: false,
+      timeoutActive: false,
+    }).side,
+    null,
+  );
+
   assert.equal(
     resolveMatchPointBanner({
       leftCalloutTop: 'MAP',
       rightCalloutTop: 'MAP',
       mapPhase: 'live',
-      roundPhase: 'live',
+      roundPhase: 'freezetime',
       isMatchPaused: false,
       timeoutActive: false,
     }).side,

@@ -622,7 +622,7 @@ export function resolveMatchPointBanner(params: {
     params.timeoutActive ||
     params.mapPhase === 'warmup' ||
     params.mapPhase === 'gameover' ||
-    params.roundPhase === 'over'
+    params.roundPhase !== 'freezetime'
   ) {
     return { side: null, kind: null, label: null, fontSizePx: 30 };
   }
