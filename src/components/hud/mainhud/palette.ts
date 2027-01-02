@@ -237,7 +237,7 @@ export function computeSeriesPipLayout(seriesFormat: string): {
 }
 
 export function formatMainHudClock(rawSeconds: number): string {
-  const clamped = Math.max(0, Math.floor(Number.isFinite(rawSeconds) ? rawSeconds : 0));
+  const clamped = Number.isFinite(rawSeconds) ? Math.max(0, Math.ceil(rawSeconds)) : 0;
   const mins = Math.floor(clamped / 60);
   const secs = clamped % 60;
   return `${mins}:${secs.toString().padStart(2, '0')}`;
@@ -262,8 +262,119 @@ export function isMainHudUrgentTimer(params: {
     return false;
   }
   if (!Number.isFinite(params.remainingSeconds)) return false;
-  const whole = Math.floor(params.remainingSeconds);
+  const whole = Math.max(0, Math.ceil(params.remainingSeconds));
   return whole > 0 && whole <= MAINHUD_URGENT_TIMER_THRESHOLD_SEC;
+}
+
+export interface LiveRoundClockAnchor {
+  baseSec: number;
+  syncedAtMs: number;
+  lastPacketMs: number;
+  roundKey: string;
+  isPaused: boolean;
+}
+
+const LIVE_CLOCK_MAX_INTERPOLATE_MS = 5500;
+const LIVE_CLOCK_STALL_THRESHOLD_MS = 600;
+
+export function stepLiveRoundClockAnchor(
+  prev: LiveRoundClockAnchor | null,
+  params: {
+    phaseEndsInSec: number;
+    packetUpdatedAtMs: number;
+    nowMs: number;
+    roundKey: string;
+    hostTimescale: number;
+  },
+): LiveRoundClockAnchor {
+  const safeBase = Number.isFinite(params.phaseEndsInSec)
+    ? Math.max(0, params.phaseEndsInSec)
+    : 0;
+  const safeScale =
+    Number.isFinite(params.hostTimescale) && params.hostTimescale > 0
+      ? params.hostTimescale
+      : 1;
+
+  const effectiveSyncMs =
+    params.packetUpdatedAtMs > 0 &&
+    params.nowMs - params.packetUpdatedAtMs >= 0 &&
+    params.nowMs - params.packetUpdatedAtMs < 500
+      ? params.packetUpdatedAtMs
+      : params.nowMs;
+
+  if (
+    !prev ||
+    prev.roundKey !== params.roundKey ||
+    Math.abs(safeBase - prev.baseSec) >= 0.04
+  ) {
+    return {
+      baseSec: safeBase,
+      syncedAtMs: effectiveSyncMs,
+      lastPacketMs: params.packetUpdatedAtMs,
+      roundKey: params.roundKey,
+      isPaused: false,
+    };
+  }
+
+  if (params.packetUpdatedAtMs > prev.lastPacketMs) {
+    const pauseThresholdMs = Math.max(
+      LIVE_CLOCK_STALL_THRESHOLD_MS,
+      Math.round(LIVE_CLOCK_STALL_THRESHOLD_MS / Math.min(1, safeScale)),
+    );
+    const stalled = prev.isPaused || params.nowMs - prev.syncedAtMs >= pauseThresholdMs;
+    return {
+      ...prev,
+      lastPacketMs: params.packetUpdatedAtMs,
+      isPaused: stalled,
+    };
+  }
+
+  return prev;
+}
+
+export function resolveLiveRoundClockRemainingSec(params: {
+  anchor: LiveRoundClockAnchor | null;
+  phaseEndsInSec: number;
+  mapPhase: string;
+  roundPhase: string;
+  isPaused: boolean;
+  isBombPlanted: boolean;
+  nowMs: number;
+  hostTimescale: number;
+}): number {
+  if (params.mapPhase === 'gameover' || params.roundPhase === 'over') {
+    return 0;
+  }
+  const holdFreezetimeMin =
+    params.roundPhase === 'freezetime' &&
+    params.mapPhase === 'live' &&
+    !params.isPaused &&
+    !params.isBombPlanted;
+  const fallback = Number.isFinite(params.phaseEndsInSec)
+    ? Math.max(0, params.phaseEndsInSec)
+    : 0;
+  const anchor = params.anchor;
+  if (!anchor) return holdFreezetimeMin ? Math.max(0.05, fallback) : fallback;
+  if (
+    params.isPaused ||
+    params.isBombPlanted ||
+    anchor.isPaused ||
+    anchor.baseSec <= 0
+  ) {
+    return holdFreezetimeMin && !anchor.isPaused
+      ? Math.max(0.05, anchor.baseSec)
+      : anchor.baseSec;
+  }
+  const safeScale =
+    Number.isFinite(params.hostTimescale) && params.hostTimescale > 0
+      ? params.hostTimescale
+      : 1;
+  const elapsedMs = Math.max(
+    0,
+    Math.min(LIVE_CLOCK_MAX_INTERPOLATE_MS, params.nowMs - anchor.syncedAtMs),
+  );
+  const rawRemaining = Math.max(0, anchor.baseSec - (elapsedMs / 1000) * safeScale);
+  return holdFreezetimeMin ? Math.max(0.05, rawRemaining) : rawRemaining;
 }
 
 export function resolveRoundWinSide(params: {
@@ -345,10 +456,21 @@ export function resolveMatchPausedState(params: {
   timeoutCallingSide?: string | null;
 }): boolean {
   if (params.testMatchPausedPreview) return true;
-  if (params.phaseCountdownType === 'paused') return true;
+  const normCountdown = (params.phaseCountdownType ?? '').trim().toLowerCase();
+  if (
+    normCountdown === 'paused' ||
+    normCountdown === 'pause' ||
+    normCountdown === 'admin_pause' ||
+    normCountdown === 'admin_paused'
+  ) {
+    return true;
+  }
+  const normTimeoutSide = (params.timeoutCallingSide ?? '').trim().toUpperCase();
   if (
     params.timeoutActive &&
-    (params.timeoutCallingSide === 'PAUSED' || params.timeoutCallingSide === 'ADMIN_PAUSE')
+    (normTimeoutSide === 'PAUSED' ||
+      normTimeoutSide === 'ADMIN_PAUSE' ||
+      normTimeoutSide === 'ADMIN_PAUSED')
   ) {
     return true;
   }

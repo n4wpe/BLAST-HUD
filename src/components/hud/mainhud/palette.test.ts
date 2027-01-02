@@ -21,6 +21,7 @@ import {
   nextRoundWinLatch,
   resolveBombPollIntervalMs,
   resolveFreezetimePanelKind,
+  resolveLiveRoundClockRemainingSec,
   resolveLiveVetoStepId,
   resolveMatchPausedState,
   resolveMatchPointBanner,
@@ -30,6 +31,7 @@ import {
   resolveTeamWinStreakForSlot,
   resolveTimeoutBannerState,
   resolveTopLeftHeaderView,
+  stepLiveRoundClockAnchor,
   toggleTopLeftHeaderView,
 } from './palette';
 import { sanitizeHudMode } from '../../../utils/stagexLogic';
@@ -110,9 +112,14 @@ test('computeSeriesPipLayout supports BO1, BO2/BO3, and BO5', () => {
   assert.deepEqual(computeSeriesPipLayout('BO5'), { count: 3, widthPx: 14.93, gapPx: 2.6 });
 });
 
-test('formatMainHudClock clamps negatives and pads seconds', () => {
+test('formatMainHudClock uses CS2 Math.ceil parity, clamps negatives, and pads seconds', () => {
+  assert.equal(formatMainHudClock(114.9), '1:55');
   assert.equal(formatMainHudClock(112), '1:52');
+  assert.equal(formatMainHudClock(10.9), '0:11');
+  assert.equal(formatMainHudClock(10), '0:10');
+  assert.equal(formatMainHudClock(0.2), '0:01');
   assert.equal(formatMainHudClock(5), '0:05');
+  assert.equal(formatMainHudClock(0), '0:00');
   assert.equal(formatMainHudClock(-10), '0:00');
 });
 
@@ -122,7 +129,7 @@ test('formatDefuseCountdown formats seconds:centiseconds matching bombplantdefus
   assert.equal(formatDefuseCountdown(-2), '0:00');
 });
 
-test('resolveMatchPausedState covers preview, GSI countdown, and admin pause', () => {
+test('resolveMatchPausedState covers preview, case-insensitive GSI countdowns, and admin pause', () => {
   assert.equal(
     resolveMatchPausedState({
       testMatchPausedPreview: true,
@@ -132,15 +139,17 @@ test('resolveMatchPausedState covers preview, GSI countdown, and admin pause', (
     }),
     true,
   );
-  assert.equal(
-    resolveMatchPausedState({
-      testMatchPausedPreview: false,
-      phaseCountdownType: 'paused',
-      timeoutActive: false,
-      timeoutCallingSide: null,
-    }),
-    true,
-  );
+  for (const kind of ['paused', 'PAUSED', 'pause', 'admin_pause', 'admin_paused']) {
+    assert.equal(
+      resolveMatchPausedState({
+        testMatchPausedPreview: false,
+        phaseCountdownType: kind,
+        timeoutActive: false,
+        timeoutCallingSide: null,
+      }),
+      true,
+    );
+  }
   assert.equal(
     resolveMatchPausedState({
       testMatchPausedPreview: false,
@@ -248,7 +257,7 @@ test('resolveSideBadgeKind prioritizes timeout over onfire and hides flame durin
   );
 });
 
-test('isMainHudUrgentTimer activates strictly for 1..10s during live unpaused play', () => {
+test('isMainHudUrgentTimer activates strictly for 1..10s CS2 Math.ceil parity during live unpaused play', () => {
   const base = {
     mapPhase: 'live',
     roundPhase: 'live',
@@ -256,7 +265,8 @@ test('isMainHudUrgentTimer activates strictly for 1..10s during live unpaused pl
     bombState: null,
   };
   assert.equal(isMainHudUrgentTimer({ ...base, remainingSeconds: 10 }), true);
-  assert.equal(isMainHudUrgentTimer({ ...base, remainingSeconds: 10.9 }), true);
+  assert.equal(isMainHudUrgentTimer({ ...base, remainingSeconds: 10.9 }), false);
+  assert.equal(isMainHudUrgentTimer({ ...base, remainingSeconds: 0.2 }), true);
   assert.equal(isMainHudUrgentTimer({ ...base, remainingSeconds: 1 }), true);
   assert.equal(isMainHudUrgentTimer({ ...base, remainingSeconds: 11 }), false);
   assert.equal(isMainHudUrgentTimer({ ...base, remainingSeconds: 0 }), false);
@@ -266,6 +276,133 @@ test('isMainHudUrgentTimer activates strictly for 1..10s during live unpaused pl
   assert.equal(isMainHudUrgentTimer({ ...base, mapPhase: 'warmup', remainingSeconds: 5 }), false);
   assert.equal(isMainHudUrgentTimer({ ...base, bombState: 'planted', remainingSeconds: 5 }), false);
   assert.equal(isMainHudUrgentTimer({ ...base, bombState: 'defusing', remainingSeconds: 5 }), false);
+});
+
+test('stepLiveRoundClockAnchor & resolveLiveRoundClockRemainingSec handle sparse GSI, timescale, post-round 0:00, and demo_pause stalls', () => {
+  const rk = 'de_mirage:3:live:live';
+  const a0 = stepLiveRoundClockAnchor(null, {
+    phaseEndsInSec: 114.9,
+    packetUpdatedAtMs: 1000,
+    nowMs: 1000,
+    roundKey: rk,
+    hostTimescale: 1,
+  });
+  assert.equal(a0.isPaused, false);
+
+  // Sparse GSI: interpolates smoothly at 1x up to 5.5s cap
+  assert.equal(
+    formatMainHudClock(
+      resolveLiveRoundClockRemainingSec({
+        anchor: a0,
+        phaseEndsInSec: 114.9,
+        mapPhase: 'live',
+        roundPhase: 'live',
+        isPaused: false,
+        isBombPlanted: false,
+        nowMs: 2200,
+        hostTimescale: 1,
+      }),
+    ),
+    '1:54',
+  );
+  assert.equal(
+    resolveLiveRoundClockRemainingSec({
+      anchor: a0,
+      phaseEndsInSec: 114.9,
+      mapPhase: 'live',
+      roundPhase: 'live',
+      isPaused: false,
+      isBombPlanted: false,
+      nowMs: 15000,
+      hostTimescale: 1,
+    }),
+    109.4,
+  );
+
+  // Timescale 2x advances virtual clock twice as fast
+  assert.equal(
+    resolveLiveRoundClockRemainingSec({
+      anchor: a0,
+      phaseEndsInSec: 114.9,
+      mapPhase: 'live',
+      roundPhase: 'live',
+      isPaused: false,
+      isBombPlanted: false,
+      nowMs: 2000,
+      hostTimescale: 2,
+    }),
+    112.9,
+  );
+
+  // Stalled phaseEndsInSec across >= 600ms packets locks clock as demo_paused
+  const a1 = stepLiveRoundClockAnchor(a0, {
+    phaseEndsInSec: 114.9,
+    packetUpdatedAtMs: 1300,
+    nowMs: 1300,
+    roundKey: rk,
+    hostTimescale: 1,
+  });
+  assert.equal(a1.isPaused, false);
+  const a2 = stepLiveRoundClockAnchor(a1, {
+    phaseEndsInSec: 114.9,
+    packetUpdatedAtMs: 1700,
+    nowMs: 1700,
+    roundKey: rk,
+    hostTimescale: 1,
+  });
+  assert.equal(a2.isPaused, true);
+  assert.equal(
+    resolveLiveRoundClockRemainingSec({
+      anchor: a2,
+      phaseEndsInSec: 114.9,
+      mapPhase: 'live',
+      roundPhase: 'live',
+      isPaused: false,
+      isBombPlanted: false,
+      nowMs: 4000,
+      hostTimescale: 1,
+    }),
+    114.9,
+  );
+
+  // Unpausing resumes once phaseEndsInSec changes
+  const a3 = stepLiveRoundClockAnchor(a2, {
+    phaseEndsInSec: 114.7,
+    packetUpdatedAtMs: 4200,
+    nowMs: 4200,
+    roundKey: rk,
+    hostTimescale: 1,
+  });
+  assert.equal(a3.isPaused, false);
+  assert.equal(a3.baseSec, 114.7);
+
+  // Post-round mp_round_restart_delay and gameover always clamp to 0:00
+  assert.equal(
+    resolveLiveRoundClockRemainingSec({
+      anchor: a3,
+      phaseEndsInSec: 5,
+      mapPhase: 'live',
+      roundPhase: 'over',
+      isPaused: false,
+      isBombPlanted: false,
+      nowMs: 4200,
+      hostTimescale: 1,
+    }),
+    0,
+  );
+  assert.equal(
+    resolveLiveRoundClockRemainingSec({
+      anchor: a3,
+      phaseEndsInSec: 12,
+      mapPhase: 'gameover',
+      roundPhase: 'live',
+      isPaused: false,
+      isBombPlanted: false,
+      nowMs: 4200,
+      hostTimescale: 1,
+    }),
+    0,
+  );
 });
 
 test('resolveRoundWinSide and nextRoundWinLatch stay visible during round over and exit at next freezetime', () => {
@@ -531,6 +668,88 @@ test('M249 resolves to dedicated PNG icon and hotkeys replace 1v1 with tournamen
   assert.equal(DEFAULT_HOTKEYS.toggleTournamentHeader, 'Alt+6');
   assert.equal(HOTKEY_ACTION_IDS.includes('toggleTournamentHeader'), true);
   assert.equal((HOTKEY_ACTION_IDS as readonly string[]).includes('toggleAuto1v1'), false);
+});
+
+test('freezetime 0:01 never flashes 0:00 before live 1:55 holds full second into 1:54', () => {
+  const freezeAnchor = stepLiveRoundClockAnchor(null, {
+    phaseEndsInSec: 0.9,
+    packetUpdatedAtMs: 1000,
+    nowMs: 1040,
+    roundKey: 'de_mirage:1:live:freezetime',
+    hostTimescale: 1,
+  });
+  assert.equal(freezeAnchor.syncedAtMs, 1000);
+
+  // Even if local interpolation passes 0.9s before the next GSI live packet arrives, stay on 0:01
+  assert.equal(
+    formatMainHudClock(
+      resolveLiveRoundClockRemainingSec({
+        anchor: freezeAnchor,
+        phaseEndsInSec: 0.9,
+        mapPhase: 'live',
+        roundPhase: 'freezetime',
+        isPaused: false,
+        isBombPlanted: false,
+        nowMs: 2050,
+        hostTimescale: 1,
+      }),
+    ),
+    '0:01',
+  );
+
+  // Live round starts at 115.0s -> stays 1:55 through 114.01s before transitioning cleanly to 1:54
+  const liveAnchor = stepLiveRoundClockAnchor(freezeAnchor, {
+    phaseEndsInSec: 115.0,
+    packetUpdatedAtMs: 2060,
+    nowMs: 2080,
+    roundKey: 'de_mirage:1:live:live',
+    hostTimescale: 1,
+  });
+  assert.equal(
+    formatMainHudClock(
+      resolveLiveRoundClockRemainingSec({
+        anchor: liveAnchor,
+        phaseEndsInSec: 115.0,
+        mapPhase: 'live',
+        roundPhase: 'live',
+        isPaused: false,
+        isBombPlanted: false,
+        nowMs: 2180,
+        hostTimescale: 1,
+      }),
+    ),
+    '1:55',
+  );
+  assert.equal(
+    formatMainHudClock(
+      resolveLiveRoundClockRemainingSec({
+        anchor: liveAnchor,
+        phaseEndsInSec: 115.0,
+        mapPhase: 'live',
+        roundPhase: 'live',
+        isPaused: false,
+        isBombPlanted: false,
+        nowMs: 3050,
+        hostTimescale: 1,
+      }),
+    ),
+    '1:55',
+  );
+  assert.equal(
+    formatMainHudClock(
+      resolveLiveRoundClockRemainingSec({
+        anchor: liveAnchor,
+        phaseEndsInSec: 115.0,
+        mapPhase: 'live',
+        roundPhase: 'live',
+        isPaused: false,
+        isBombPlanted: false,
+        nowMs: 3060,
+        hostTimescale: 1,
+      }),
+    ),
+    '1:54',
+  );
 });
 
 

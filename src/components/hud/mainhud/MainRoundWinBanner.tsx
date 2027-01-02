@@ -155,77 +155,113 @@ export const MainRoundWinBanner: React.FC<MainRoundWinBannerProps> = ({
             height: `${MAINHUD_GEOMETRY.roundWinHeight}px`,
             borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
           }}
-          className={`absolute top-0 overflow-hidden ${
-            latch.isExiting ? 'animate-mainhud-roundwin-exit' : ''
-          }`}
+          className="absolute top-0 overflow-hidden"
         >
-          {/* Bar 1 (roundwinleft1 / roundwinright1): team logo + ROUND WINNER / X IN A ROW */}
           <div
-            data-testid="mainhud-roundwin-bar1"
-            style={{
-              backgroundColor: MAINHUD_COLORS.surface,
-              borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
-            }}
-            className="animate-mainhud-roundwin-wipe-top absolute inset-0 flex flex-col items-center justify-between pt-[12px] pb-[15px]"
+            className={`${
+              latch.isExiting ? 'animate-mainhud-roundwin-exit' : ''
+            } relative h-full w-full overflow-hidden`}
           >
             <div
-              style={{
-                width: `${MAINHUD_GEOMETRY.roundWinLogoWidth}px`,
-                height: `${MAINHUD_GEOMETRY.roundWinLogoHeight}px`,
-              }}
-              className="flex shrink-0 items-center justify-center"
+              className={`${
+                latch.isExiting ? 'animate-mainhud-roundwin-exit-inner' : ''
+              } relative h-full w-full`}
             >
-              {team.meta?.logoUrl ? (
-                <TeamLogo
-                  team={team.meta}
-                  size={84}
-                  className="max-h-[88px] max-w-[100px] bg-transparent object-contain"
-                />
-              ) : (
-                <span
-                  style={{ ...MAINHUD_TEXT_STYLE, fontSize: '28px', lineHeight: 1 }}
-                  className="font-extrabold uppercase tracking-[0.04em] text-white/80"
-                >
-                  {team.meta?.shortName || (side === 'left' ? 'A' : 'B')}
-                </span>
-              )}
-            </div>
-            <span
-              data-testid="mainhud-roundwin-label"
-              style={{
-                ...MAINHUD_TEXT_STYLE,
-                fontSize: '25px',
-                lineHeight: 1,
-                color: MAINHUD_COLORS.white,
-              }}
-              className="shrink-0 font-extrabold uppercase tracking-[0.02em]"
-            >
-              {bar1Label}
-            </span>
-          </div>
+              {/* Leading team-color accent curtain for Bar 1 */}
+              <div
+                style={{
+                  backgroundColor: accentHex,
+                }}
+                className="animate-mainhud-roundwin-curtain absolute inset-0"
+              />
 
-          {/* Bar 2 (roundwinleft2 / roundwinright2): updated round score, swiftly slides in over Bar 1 */}
-          <div
-            data-testid="mainhud-roundwin-bar2"
-            style={{
-              backgroundColor: MAINHUD_COLORS.surface,
-              borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
-              animationDelay: `${MAINHUD_ROUND_WIN_TIMING.bar2DelayMs}ms`,
-            }}
-            className="animate-mainhud-roundwin-slide-in absolute inset-0 flex items-center justify-center"
-          >
-            <span
-              data-testid="mainhud-roundwin-score"
-              style={{
-                ...MAINHUD_TEXT_STYLE,
-                fontSize: '96px',
-                lineHeight: 1,
-                color: accentHex,
-              }}
-              className="font-extrabold"
-            >
-              {score}
-            </span>
+              {/* Bar 1 (roundwinleft1 / roundwinright1): team logo + ROUND WINNER / X IN A ROW */}
+              <div
+                data-testid="mainhud-roundwin-bar1"
+                style={{
+                  backgroundColor: MAINHUD_COLORS.surface,
+                  animationDelay: '75ms',
+                }}
+                className="animate-mainhud-roundwin-wipe-top absolute inset-0 overflow-hidden"
+              >
+                <div
+                  style={{ animationDelay: '75ms' }}
+                  className="animate-mainhud-roundwin-wipe-top-inner flex h-full w-full flex-col items-center justify-between pt-[12px] pb-[15px]"
+                >
+                  <div
+                    style={{
+                      width: `${MAINHUD_GEOMETRY.roundWinLogoWidth}px`,
+                      height: `${MAINHUD_GEOMETRY.roundWinLogoHeight}px`,
+                    }}
+                    className="flex shrink-0 items-center justify-center"
+                  >
+                    {team.meta?.logoUrl ? (
+                      <TeamLogo
+                        team={team.meta}
+                        size={84}
+                        className="max-h-[88px] max-w-[100px] bg-transparent object-contain"
+                      />
+                    ) : (
+                      <span
+                        style={{ ...MAINHUD_TEXT_STYLE, fontSize: '28px', lineHeight: 1 }}
+                        className="font-extrabold uppercase tracking-[0.04em] text-white/80"
+                      >
+                        {team.meta?.shortName || (side === 'left' ? 'A' : 'B')}
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    data-testid="mainhud-roundwin-label"
+                    style={{
+                      ...MAINHUD_TEXT_STYLE,
+                      fontSize: '25px',
+                      lineHeight: 1,
+                      color: MAINHUD_COLORS.white,
+                    }}
+                    className="shrink-0 font-extrabold uppercase tracking-[0.02em]"
+                  >
+                    {bar1Label}
+                  </span>
+                </div>
+              </div>
+
+              {/* Leading bottom-to-top team-color accent curtain for Bar 2 */}
+              <div
+                style={{
+                  backgroundColor: accentHex,
+                  animationDelay: `${MAINHUD_ROUND_WIN_TIMING.bar2DelayMs}ms`,
+                }}
+                className="animate-mainhud-roundwin-curtain-up absolute inset-0"
+              />
+
+              {/* Bar 2 (roundwinleft2 / roundwinright2): updated round score, wipes up behind accent curtain */}
+              <div
+                data-testid="mainhud-roundwin-bar2"
+                style={{
+                  backgroundColor: MAINHUD_COLORS.surface,
+                  animationDelay: `${MAINHUD_ROUND_WIN_TIMING.bar2DelayMs + 85}ms`,
+                }}
+                className="animate-mainhud-roundwin-slide-in absolute inset-0 overflow-hidden"
+              >
+                <div
+                  style={{ animationDelay: `${MAINHUD_ROUND_WIN_TIMING.bar2DelayMs + 85}ms` }}
+                  className="animate-mainhud-roundwin-slide-in-inner flex h-full w-full items-center justify-center"
+                >
+                  <span
+                    data-testid="mainhud-roundwin-score"
+                    style={{
+                      ...MAINHUD_TEXT_STYLE,
+                      fontSize: '96px',
+                      lineHeight: 1,
+                      color: accentHex,
+                    }}
+                    className="font-extrabold"
+                  >
+                    {score}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>

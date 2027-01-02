@@ -4,7 +4,7 @@ import { useStageX } from '../../../context/StageXContext';
 import { TeamLogo } from '../../shared/TeamLogo';
 import { HudSvgMaskIcon } from '../../shared/KdaBroadcastIcons';
 import { computeTimeoutRemainingSec } from '../../../utils/tacticalTimeoutLogic';
-import { resolveMatchPointCallout } from '../../../utils/stagexLogic';
+import { clampHostTimescale, resolveMatchPointCallout } from '../../../utils/stagexLogic';
 import { HudComponentAnchor } from '../HudComponentAnchor';
 import {
   MAINHUD_COLORS,
@@ -16,12 +16,15 @@ import {
   computeSeriesPipLayout,
   formatMainHudClock,
   isMainHudUrgentTimer,
+  resolveLiveRoundClockRemainingSec,
   resolveMatchPausedState,
   resolveMatchPointBanner,
   resolveSideBadgeKind,
   resolveSideHex,
   resolveTeamWinStreakForSlot,
   resolveTimeoutBannerState,
+  stepLiveRoundClockAnchor,
+  type LiveRoundClockAnchor,
   type MainHudSideBadgeKind,
 } from './palette';
 import { usePresenceLatch } from './usePresenceLatch';
@@ -213,8 +216,19 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
     isMatchPaused,
     timeoutActive: timeoutBanner.isActive,
   });
-  const leftPointBarActive = !leftOnFireBarActive && pointBanner.side === 'left' && Boolean(pointBanner.label);
-  const rightPointBarActive = !rightOnFireBarActive && pointBanner.side === 'right' && Boolean(pointBanner.label);
+  const leftOnFireLatch = usePresenceLatch<'onfire'>(leftOnFireBarActive ? 'onfire' : null, 240);
+  const rightOnFireLatch = usePresenceLatch<'onfire'>(rightOnFireBarActive ? 'onfire' : null, 240);
+
+  const leftPointBarActive =
+    !leftOnFireBarActive &&
+    !leftOnFireLatch.mounted &&
+    pointBanner.side === 'left' &&
+    Boolean(pointBanner.label);
+  const rightPointBarActive =
+    !rightOnFireBarActive &&
+    !rightOnFireLatch.mounted &&
+    pointBanner.side === 'right' &&
+    Boolean(pointBanner.label);
 
   const leftBadgeKind = resolveSideBadgeKind({
     isTimeoutForSide: timeoutBanner.isActive && timeoutBanner.side === 'left',
@@ -227,15 +241,50 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
     isOnFireBarActiveForSide: rightOnFireBarActive,
   });
 
+  const hostTimescale = clampHostTimescale(live.round.hostTimescale, 1);
+  const liveClockRoundKey = `${live.map.name}:${live.map.round}:${mapPhase}:${roundPhase}`;
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [liveClockAnchor, setLiveClockAnchor] = useState<LiveRoundClockAnchor | null>(null);
   const [demoUrgentSec, setDemoUrgentSec] = useState<number>(MAINHUD_URGENT_TIMER_THRESHOLD_SEC);
 
   useEffect(() => {
-    if (!timeoutBanner.isActive) return;
+    if (demoMode) {
+      setLiveClockAnchor(null);
+      return;
+    }
+    const stepNowMs = Date.now();
+    setNowMs(stepNowMs);
+    setLiveClockAnchor((prev) =>
+      stepLiveRoundClockAnchor(prev, {
+        phaseEndsInSec: live.round.phaseEndsInSec,
+        packetUpdatedAtMs: live.updatedAt ?? 0,
+        nowMs: stepNowMs,
+        roundKey: liveClockRoundKey,
+        hostTimescale,
+      }),
+    );
+  }, [demoMode, live.round.phaseEndsInSec, live.updatedAt, liveClockRoundKey, hostTimescale]);
+
+  const anchorMatchesCurrent =
+    liveClockAnchor !== null &&
+    liveClockAnchor.roundKey === liveClockRoundKey &&
+    Math.abs(Math.max(0, live.round.phaseEndsInSec || 0) - liveClockAnchor.baseSec) < 0.04;
+
+  const shouldTickLiveClock =
+    !demoMode &&
+    !isMatchPaused &&
+    !isBombPlanted &&
+    mapPhase !== 'gameover' &&
+    roundPhase !== 'over' &&
+    live.round.phaseEndsInSec > 0 &&
+    !(anchorMatchesCurrent && liveClockAnchor?.isPaused);
+
+  useEffect(() => {
+    if (!timeoutBanner.isActive && !shouldTickLiveClock) return;
     setNowMs(Date.now());
-    const id = window.setInterval(() => setNowMs(Date.now()), 250);
+    const id = window.setInterval(() => setNowMs(Date.now()), 100);
     return () => window.clearInterval(id);
-  }, [timeoutBanner.isActive]);
+  }, [timeoutBanner.isActive, shouldTickLiveClock]);
 
   useEffect(() => {
     if (
@@ -269,15 +318,28 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
     topLabel = 'FREEZETIME';
   }
 
+  const liveClockRemainingSec = resolveLiveRoundClockRemainingSec({
+    anchor: anchorMatchesCurrent ? liveClockAnchor : null,
+    phaseEndsInSec: live.round.phaseEndsInSec,
+    mapPhase,
+    roundPhase,
+    isPaused: isMatchPaused,
+    isBombPlanted,
+    nowMs,
+    hostTimescale,
+  });
+
   const remainingSeconds = timeoutBanner.isActive
-    ? computeTimeoutRemainingSec(timeoutState, nowMs)
+    ? timeoutState.endsAtMs !== null
+      ? computeTimeoutRemainingSec(timeoutState, nowMs)
+      : liveClockRemainingSec
     : demoMode
       ? demoPhase === 'freezetime'
         ? 15
         : demoUrgentTimer && bombState === null
           ? demoUrgentSec
           : 112
-      : live.round.phaseEndsInSec;
+      : liveClockRemainingSec;
 
   const timerValue = formatMainHudClock(remainingSeconds);
   const isUrgentTimer = isMainHudUrgentTimer({
@@ -288,7 +350,7 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
     remainingSeconds,
   });
   const clockColor =
-    bombState === 'planted' || bombState === 'defusing' || isUrgentTimer
+    bombState === 'planted' || bombState === 'defusing'
       ? MAINHUD_COLORS.t
       : MAINHUD_COLORS.white;
 
@@ -296,9 +358,6 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
     timeoutBanner.isActive && timeoutBanner.side === 'left' && roundWinActiveSide !== 'left';
   const showTimeoutStripRight =
     timeoutBanner.isActive && timeoutBanner.side === 'right' && roundWinActiveSide !== 'right';
-
-  const leftOnFireLatch = usePresenceLatch<'onfire'>(leftOnFireBarActive ? 'onfire' : null, 240);
-  const rightOnFireLatch = usePresenceLatch<'onfire'>(rightOnFireBarActive ? 'onfire' : null, 240);
 
   const leftPointLatch = usePresenceLatch<{ kind: string; label: string; fontSizePx: number }>(
     leftPointBarActive && pointBanner.label
@@ -394,48 +453,58 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
               key={`${leftPointLatch.value.kind}-left`}
               data-testid="mainhud-point-bar-left"
               data-phase={leftPointLatch.isExiting ? 'exit' : 'enter'}
-              style={{
-                backgroundColor: leftColor,
-                borderRadius: `${MAINHUD_GEOMETRY.sideBadgeRadius}px`,
-              }}
+              style={{ backgroundColor: leftColor }}
               className={`${
                 leftPointLatch.isExiting
                   ? 'animate-mainhud-point-exit-left'
                   : 'animate-mainhud-point-wipe-left'
-              } absolute inset-0 z-10 flex items-center justify-center`}
+              } absolute inset-0 z-10 overflow-hidden`}
             >
-              <span
-                style={{
-                  ...MAINHUD_TEXT_STYLE,
-                  fontSize: `${leftPointLatch.value.fontSizePx}px`,
-                  lineHeight: 1,
-                }}
-                className="whitespace-nowrap px-[12px] font-extrabold uppercase tracking-[0.02em] text-white"
+              <div
+                className={`${
+                  leftPointLatch.isExiting
+                    ? 'animate-mainhud-point-exit-inner-left'
+                    : 'animate-mainhud-point-wipe-inner-left'
+                } flex h-full w-full items-center justify-center`}
               >
-                {leftPointLatch.value.label}
-              </span>
+                <span
+                  style={{
+                    ...MAINHUD_TEXT_STYLE,
+                    fontSize: `${leftPointLatch.value.fontSizePx}px`,
+                    lineHeight: 1,
+                  }}
+                  className="whitespace-nowrap px-[12px] font-extrabold uppercase tracking-[0.02em] text-white"
+                >
+                  {leftPointLatch.value.label}
+                </span>
+              </div>
             </div>
           )}
           {leftOnFireLatch.mounted && (
             <div
               data-testid="mainhud-onfire-bar-left"
               data-phase={leftOnFireLatch.isExiting ? 'exit' : 'enter'}
-              style={{
-                backgroundColor: leftColor,
-                borderRadius: `${MAINHUD_GEOMETRY.sideBadgeRadius}px`,
-              }}
+              style={{ backgroundColor: leftColor }}
               className={`${
                 leftOnFireLatch.isExiting
                   ? 'animate-mainhud-point-exit-left'
                   : 'animate-mainhud-point-wipe-left'
-              } absolute inset-0 z-20 flex items-center justify-center`}
+              } absolute inset-0 z-20 overflow-hidden`}
             >
-              <span
-                style={{ ...MAINHUD_TEXT_STYLE, fontSize: '34px', lineHeight: 1 }}
-                className="font-extrabold uppercase tracking-[0.02em] text-white"
+              <div
+                className={`${
+                  leftOnFireLatch.isExiting
+                    ? 'animate-mainhud-point-exit-inner-left'
+                    : 'animate-mainhud-point-wipe-inner-left'
+                } flex h-full w-full items-center justify-center`}
               >
-                ON FIRE
-              </span>
+                <span
+                  style={{ ...MAINHUD_TEXT_STYLE, fontSize: '34px', lineHeight: 1 }}
+                  className="font-extrabold uppercase tracking-[0.02em] text-white"
+                >
+                  ON FIRE
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -553,7 +622,12 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
                     <span
                       key={timerValue}
                       data-testid="mainhud-clock-urgent-tick"
-                      style={{ ...MAINHUD_TABULAR_STYLE, fontSize: '32px', lineHeight: 1 }}
+                      style={{
+                        ...MAINHUD_TABULAR_STYLE,
+                        fontSize: '32px',
+                        lineHeight: 1,
+                        color: MAINHUD_COLORS.white,
+                      }}
                       className="animate-mainhud-urgent-tick"
                     >
                       {timerValue}
@@ -619,48 +693,58 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
               key={`${rightPointLatch.value.kind}-right`}
               data-testid="mainhud-point-bar-right"
               data-phase={rightPointLatch.isExiting ? 'exit' : 'enter'}
-              style={{
-                backgroundColor: rightColor,
-                borderRadius: `${MAINHUD_GEOMETRY.sideBadgeRadius}px`,
-              }}
+              style={{ backgroundColor: rightColor }}
               className={`${
                 rightPointLatch.isExiting
                   ? 'animate-mainhud-point-exit-right'
                   : 'animate-mainhud-point-wipe-right'
-              } absolute inset-0 z-10 flex items-center justify-center`}
+              } absolute inset-0 z-10 overflow-hidden`}
             >
-              <span
-                style={{
-                  ...MAINHUD_TEXT_STYLE,
-                  fontSize: `${rightPointLatch.value.fontSizePx}px`,
-                  lineHeight: 1,
-                }}
-                className="whitespace-nowrap px-[12px] font-extrabold uppercase tracking-[0.02em] text-white"
+              <div
+                className={`${
+                  rightPointLatch.isExiting
+                    ? 'animate-mainhud-point-exit-inner-right'
+                    : 'animate-mainhud-point-wipe-inner-right'
+                } flex h-full w-full items-center justify-center`}
               >
-                {rightPointLatch.value.label}
-              </span>
+                <span
+                  style={{
+                    ...MAINHUD_TEXT_STYLE,
+                    fontSize: `${rightPointLatch.value.fontSizePx}px`,
+                    lineHeight: 1,
+                  }}
+                  className="whitespace-nowrap px-[12px] font-extrabold uppercase tracking-[0.02em] text-white"
+                >
+                  {rightPointLatch.value.label}
+                </span>
+              </div>
             </div>
           )}
           {rightOnFireLatch.mounted && (
             <div
               data-testid="mainhud-onfire-bar-right"
               data-phase={rightOnFireLatch.isExiting ? 'exit' : 'enter'}
-              style={{
-                backgroundColor: rightColor,
-                borderRadius: `${MAINHUD_GEOMETRY.sideBadgeRadius}px`,
-              }}
+              style={{ backgroundColor: rightColor }}
               className={`${
                 rightOnFireLatch.isExiting
                   ? 'animate-mainhud-point-exit-right'
                   : 'animate-mainhud-point-wipe-right'
-              } absolute inset-0 z-20 flex items-center justify-center`}
+              } absolute inset-0 z-20 overflow-hidden`}
             >
-              <span
-                style={{ ...MAINHUD_TEXT_STYLE, fontSize: '34px', lineHeight: 1 }}
-                className="font-extrabold uppercase tracking-[0.02em] text-white"
+              <div
+                className={`${
+                  rightOnFireLatch.isExiting
+                    ? 'animate-mainhud-point-exit-inner-right'
+                    : 'animate-mainhud-point-wipe-inner-right'
+                } flex h-full w-full items-center justify-center`}
               >
-                ON FIRE
-              </span>
+                <span
+                  style={{ ...MAINHUD_TEXT_STYLE, fontSize: '34px', lineHeight: 1 }}
+                  className="font-extrabold uppercase tracking-[0.02em] text-white"
+                >
+                  ON FIRE
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -677,18 +761,33 @@ export const MainScoreboard: React.FC<MainScoreboardProps> = ({
               width: `${MAINHUD_GEOMETRY.timeoutStripWidth}px`,
               height: `${MAINHUD_GEOMETRY.timeoutStripHeight}px`,
               borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
-              backgroundColor: MAINHUD_COLORS.surface,
             }}
-            className={`${
-              timeoutStripLatch.isExiting ? 'animate-mainhud-strip-exit' : 'animate-mainhud-strip-wipe'
-            } flex items-center justify-center`}
+            className="overflow-hidden"
           >
-            <span
-              style={{ ...MAINHUD_TEXT_STYLE, fontSize: '15px', lineHeight: 1 }}
-              className="font-extrabold uppercase tracking-[0.03em] text-white"
+            <div
+              style={{
+                borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
+                backgroundColor: MAINHUD_COLORS.surface,
+              }}
+              className={`${
+                timeoutStripLatch.isExiting ? 'animate-mainhud-strip-exit' : 'animate-mainhud-strip-wipe'
+              } h-full w-full overflow-hidden`}
             >
-              USED {timeoutStripLatch.value.usedCount} OF {timeoutStripLatch.value.maxTimeouts}
-            </span>
+              <div
+                className={`${
+                  timeoutStripLatch.isExiting
+                    ? 'animate-mainhud-strip-exit-inner'
+                    : 'animate-mainhud-strip-wipe-inner'
+                } flex h-full w-full items-center justify-center`}
+              >
+                <span
+                  style={{ ...MAINHUD_TEXT_STYLE, fontSize: '15px', lineHeight: 1 }}
+                  className="font-extrabold uppercase tracking-[0.03em] text-white"
+                >
+                  USED {timeoutStripLatch.value.usedCount} OF {timeoutStripLatch.value.maxTimeouts}
+                </span>
+              </div>
+            </div>
           </div>
         )}
       </header>

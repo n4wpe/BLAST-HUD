@@ -1816,9 +1816,15 @@ export function parseRawGsiPayload(
     bombPaused = false;
   }
 
-  const parsedPhaseEnds =
-    raw.phase_countdowns?.phase_ends_in !== undefined
-      ? Math.max(0, Number.parseFloat(raw.phase_countdowns.phase_ends_in))
+  const rawPhaseEnds =
+    raw.phase_countdowns?.phase_ends_in !== undefined &&
+    raw.phase_countdowns?.phase_ends_in !== null
+      ? Number.parseFloat(String(raw.phase_countdowns.phase_ends_in))
+      : NaN;
+  const parsedPhaseEnds = Number.isFinite(rawPhaseEnds)
+    ? Math.max(0, rawPhaseEnds)
+    : isMapChanged || isFreshMatchReset
+      ? 0
       : prevTelemetry.round.phaseEndsInSec;
 
   if (bombState === 'planted') {

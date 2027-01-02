@@ -350,7 +350,7 @@ const MainPlayerCard: React.FC<{
             ...MAINHUD_TEXT_STYLE,
             top: 0,
             bottom: 0,
-            maxWidth: player.isAlive ? '175px' : '118px',
+            maxWidth: player.isAlive ? '164px' : '118px',
             fontSize: '19px',
             lineHeight: 1,
             ...(isLeft ? { left: `${contentInsetPx}px` } : { right: `${contentInsetPx}px` }),
@@ -361,20 +361,44 @@ const MainPlayerCard: React.FC<{
         </span>
 
         {player.isAlive && (
-          <span
-            data-testid={`player-hp-value-${player.steamId64}`}
+          <div
             style={{
-              ...MAINHUD_TEXT_STYLE,
               top: 0,
               bottom: 0,
-              fontSize: '19px',
-              lineHeight: 1,
               ...(isLeft ? { right: '19px' } : { left: '19px' }),
             }}
-            className="absolute flex items-center font-extrabold text-white"
+            className={`absolute flex items-center gap-[6px] ${
+              isLeft ? 'flex-row' : 'flex-row-reverse'
+            }`}
           >
-            {player.hp}
-          </span>
+            {showArmorBadge && (
+              <span
+                data-testid={`player-armor-${player.steamId64}`}
+                data-armor-kind={player.helmet ? 'helmet' : 'kevlar'}
+                className="flex shrink-0 items-center justify-center"
+              >
+                <HudSvgMaskIcon
+                  src={player.helmet ? '/icons/kevlar-helmet.svg' : '/icons/kevlar.svg'}
+                  color={MAINHUD_COLORS.white}
+                  widthPx={13}
+                  heightPx={15}
+                />
+              </span>
+            )}
+            <span
+              data-testid={`player-hp-value-${player.steamId64}`}
+              style={{
+                ...MAINHUD_TEXT_STYLE,
+                fontSize: '19px',
+                lineHeight: 1,
+              }}
+              className={`min-w-[34px] font-extrabold text-white ${
+                isLeft ? 'text-right' : 'text-left'
+              }`}
+            >
+              {player.hp}
+            </span>
+          </div>
         )}
       </div>
 
@@ -565,31 +589,6 @@ const MainPlayerCard: React.FC<{
         </div>
       )}
     </button>
-
-      {showArmorBadge && (
-        <div
-          data-testid={`player-armor-${player.steamId64}`}
-          data-armor-kind={player.helmet ? 'helmet' : 'kevlar'}
-          style={{
-            top: 0,
-            width: `${MAINHUD_GEOMETRY.cardTopStripHeight}px`,
-            height: `${MAINHUD_GEOMETRY.cardTopStripHeight}px`,
-            borderRadius: `${MAINHUD_GEOMETRY.sideBadgeRadius}px`,
-            backgroundColor: MAINHUD_COLORS.surface,
-            ...(isLeft
-              ? { left: `${cardWidth + 5}px` }
-              : { right: `${cardWidth + 5}px` }),
-          }}
-          className="pointer-events-none absolute z-20 flex items-center justify-center"
-        >
-          <HudSvgMaskIcon
-            src={player.helmet ? '/icons/kevlar-helmet.svg' : '/icons/kevlar.svg'}
-            color={MAINHUD_COLORS.white}
-            widthPx={13}
-            heightPx={15}
-          />
-        </div>
-      )}
     </div>
   );
 });

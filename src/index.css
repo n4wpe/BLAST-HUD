@@ -2478,51 +2478,94 @@ html[data-obs-mode="true"] #root {
   contain: layout style paint;
 }
 
-/* Each second pops cleanly at 36px (scale 1.125) in solid #FC365B and settles back to 32px
-   using compositor-only scale3d (color stays inline to avoid per-frame repaints). */
+/* Each second expands smoothly outward while fading simultaneously across the full 1000ms interval
+   in pure white using compositor-only scale3d + opacity (zero per-frame repaints). */
 @keyframes mainhud-urgent-timer-tick {
   0% {
-    transform: scale3d(1.125, 1.125, 1);
-  }
-  38% {
     transform: scale3d(1, 1, 1);
+    opacity: 1;
   }
   100% {
-    transform: scale3d(1, 1, 1);
+    transform: scale3d(1.24, 1.24, 1);
+    opacity: 0.12;
   }
 }
 
 .animate-mainhud-urgent-tick {
   display: inline-block;
   transform-origin: center center;
-  animation: mainhud-urgent-timer-tick 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: mainhud-urgent-timer-tick 1000ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
-/* Round Win Bar 1 (logo + ROUND WINNER): clean top-edge wipe inside overflow-hidden frame */
+/* Primary vertical mask-wipe primitives (100% GPU translate3d inside overflow-hidden containers) */
 @keyframes mainhud-roundwin-wipe-top {
   0% {
     transform: translate3d(0, -100%, 0);
-    opacity: 0.96;
   }
   100% {
     transform: translate3d(0, 0, 0);
-    opacity: 1;
   }
+}
+
+@keyframes mainhud-roundwin-wipe-top-inner {
+  0% {
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mainhud-roundwin-curtain {
+  0% {
+    transform: translate3d(0, -100%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mainhud-roundwin-curtain-up {
+  0% {
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-mainhud-roundwin-curtain {
+  animation: mainhud-roundwin-curtain 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-mainhud-roundwin-curtain-up {
+  animation: mainhud-roundwin-curtain-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-mainhud-roundwin-wipe-top {
-  animation: mainhud-roundwin-wipe-top 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: mainhud-roundwin-wipe-top 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Round Win Bar 2 (updated round score): calm downward wipe over Bar 1 */
+.animate-mainhud-roundwin-wipe-top-inner {
+  animation: mainhud-roundwin-wipe-top-inner 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Round Win Bar 2 (updated round score): bottom-to-top team-color curtain + score panel wipe over Bar 1 */
 @keyframes mainhud-roundwin-slide-in {
   0% {
-    transform: translate3d(0, -100%, 0);
-    opacity: 0.96;
+    transform: translate3d(0, 100%, 0);
   }
   100% {
     transform: translate3d(0, 0, 0);
-    opacity: 1;
+  }
+}
+
+@keyframes mainhud-roundwin-slide-in-inner {
+  0% {
+    transform: translate3d(0, -100%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -2530,51 +2573,88 @@ html[data-obs-mode="true"] #root {
   animation: mainhud-roundwin-slide-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Round Win exit at start of next freezetime: restrained upward retract */
+.animate-mainhud-roundwin-slide-in-inner {
+  animation: mainhud-roundwin-slide-in-inner 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Round Win exit at start of next freezetime: clean upward wipe back behind scoreboard */
 @keyframes mainhud-roundwin-exit {
   0% {
     transform: translate3d(0, 0, 0);
-    opacity: 1;
   }
   100% {
-    transform: translate3d(0, -24px, 0);
-    opacity: 0;
+    transform: translate3d(0, -100%, 0);
+  }
+}
+
+@keyframes mainhud-roundwin-exit-inner {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 100%, 0);
   }
 }
 
 .animate-mainhud-roundwin-exit {
-  animation: mainhud-roundwin-exit 260ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: mainhud-roundwin-exit 250ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-/* Timeout strip, bomb timer strip, and bomb plant/defuse panels */
+.animate-mainhud-roundwin-exit-inner {
+  animation: mainhud-roundwin-exit-inner 250ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+/* Timeout strip, bomb timer strip, and bomb plant/defuse panels: masked top-down primary wipe & upward retract */
 @keyframes mainhud-strip-wipe {
   0% {
-    transform: translate3d(0, -14px, 0);
-    opacity: 0;
+    transform: translate3d(0, -100%, 0);
   }
   100% {
     transform: translate3d(0, 0, 0);
-    opacity: 1;
+  }
+}
+
+@keyframes mainhud-strip-wipe-inner {
+  0% {
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .animate-mainhud-strip-wipe {
-  animation: mainhud-strip-wipe 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: mainhud-strip-wipe 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-mainhud-strip-wipe-inner {
+  animation: mainhud-strip-wipe-inner 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes mainhud-strip-exit {
   0% {
     transform: translate3d(0, 0, 0);
-    opacity: 1;
   }
   100% {
-    transform: translate3d(0, -14px, 0);
-    opacity: 0;
+    transform: translate3d(0, -100%, 0);
+  }
+}
+
+@keyframes mainhud-strip-exit-inner {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 100%, 0);
   }
 }
 
 .animate-mainhud-strip-exit {
   animation: mainhud-strip-exit 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.animate-mainhud-strip-exit-inner {
+  animation: mainhud-strip-exit-inner 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 /* Top-center freezetime dropdown panels: clean top-down drop & upward retract */
@@ -2639,10 +2719,19 @@ html[data-obs-mode="true"] #root {
   animation: mainhud-killfeed-exit 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-/* Map / Match / Series / Championship point & ON FIRE bars: outward wipe & inward retract inside overflow-hidden team bar */
+/* Map / Match / Series / Championship point & ON FIRE bars: wipe outward from the 11px inner same-color stripe & retract back into it */
 @keyframes mainhud-point-wipe-left {
   0% {
-    transform: translate3d(100%, 0, 0);
+    transform: translate3d(calc(100% - 11px), 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mainhud-point-wipe-inner-left {
+  0% {
+    transform: translate3d(calc(-100% + 11px), 0, 0);
   }
   100% {
     transform: translate3d(0, 0, 0);
@@ -2651,7 +2740,16 @@ html[data-obs-mode="true"] #root {
 
 @keyframes mainhud-point-wipe-right {
   0% {
-    transform: translate3d(-100%, 0, 0);
+    transform: translate3d(calc(-100% + 11px), 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mainhud-point-wipe-inner-right {
+  0% {
+    transform: translate3d(calc(100% - 11px), 0, 0);
   }
   100% {
     transform: translate3d(0, 0, 0);
@@ -2663,7 +2761,16 @@ html[data-obs-mode="true"] #root {
     transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translate3d(100%, 0, 0);
+    transform: translate3d(calc(100% - 11px), 0, 0);
+  }
+}
+
+@keyframes mainhud-point-exit-inner-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(calc(-100% + 11px), 0, 0);
   }
 }
 
@@ -2672,7 +2779,16 @@ html[data-obs-mode="true"] #root {
     transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translate3d(-100%, 0, 0);
+    transform: translate3d(calc(-100% + 11px), 0, 0);
+  }
+}
+
+@keyframes mainhud-point-exit-inner-right {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(calc(100% - 11px), 0, 0);
   }
 }
 
@@ -2680,16 +2796,32 @@ html[data-obs-mode="true"] #root {
   animation: mainhud-point-wipe-left 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.animate-mainhud-point-wipe-inner-left {
+  animation: mainhud-point-wipe-inner-left 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .animate-mainhud-point-wipe-right {
   animation: mainhud-point-wipe-right 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-mainhud-point-wipe-inner-right {
+  animation: mainhud-point-wipe-inner-right 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-mainhud-point-exit-left {
   animation: mainhud-point-exit-left 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
+.animate-mainhud-point-exit-inner-left {
+  animation: mainhud-point-exit-inner-left 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
 .animate-mainhud-point-exit-right {
   animation: mainhud-point-exit-right 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.animate-mainhud-point-exit-inner-right {
+  animation: mainhud-point-exit-inner-right 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 /* Team bar labels (ON FIRE) and REPLAY badge: crisp horizontal wipe-in */
@@ -2884,19 +3016,30 @@ html[data-obs-mode="true"] #root {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-mainhud-urgent-tick,
+  .animate-mainhud-roundwin-curtain,
+  .animate-mainhud-roundwin-curtain-up,
   .animate-mainhud-roundwin-wipe-top,
+  .animate-mainhud-roundwin-wipe-top-inner,
   .animate-mainhud-roundwin-slide-in,
+  .animate-mainhud-roundwin-slide-in-inner,
   .animate-mainhud-roundwin-exit,
+  .animate-mainhud-roundwin-exit-inner,
   .animate-mainhud-strip-wipe,
+  .animate-mainhud-strip-wipe-inner,
   .animate-mainhud-strip-exit,
+  .animate-mainhud-strip-exit-inner,
   .animate-mainhud-panel-in,
   .animate-mainhud-panel-exit,
   .animate-mainhud-killfeed-in,
   .animate-mainhud-killfeed-exit,
   .animate-mainhud-point-wipe-left,
+  .animate-mainhud-point-wipe-inner-left,
   .animate-mainhud-point-wipe-right,
+  .animate-mainhud-point-wipe-inner-right,
   .animate-mainhud-point-exit-left,
+  .animate-mainhud-point-exit-inner-left,
   .animate-mainhud-point-exit-right,
+  .animate-mainhud-point-exit-inner-right,
   .animate-mainhud-label-in,
   .animate-mainhud-header-wipe,
   .animate-mainhud-sponsor-wipe,

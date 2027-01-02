@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useStageX } from '../../../context/StageXContext';
 import { HudComponentAnchor } from '../HudComponentAnchor';
 import {
@@ -174,6 +174,15 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = React.m
     220,
   );
 
+  const skipPlantedWipeRef = useRef(false);
+  useEffect(() => {
+    if (isPlanting) {
+      skipPlantedWipeRef.current = true;
+    } else if (!plantedStripLatch.mounted) {
+      skipPlantedWipeRef.current = false;
+    }
+  }, [isPlanting, plantedStripLatch.mounted]);
+
   if (!plantingLatch.mounted && !plantedStripLatch.mounted && !defusingLatch.mounted) {
     return null;
   }
@@ -199,53 +208,67 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = React.m
               left: `${plantingLatch.value.leftOffset}px`,
               width: `${MAINHUD_GEOMETRY.bombPanelWidth}px`,
               height: `${MAINHUD_GEOMETRY.bombPanelHeight}px`,
-              backgroundColor: MAINHUD_COLORS.surface,
               borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
             }}
-            className={`${
-              plantingLatch.isExiting ? 'animate-mainhud-strip-exit' : 'animate-mainhud-strip-wipe'
-            } absolute top-0 flex flex-col overflow-hidden`}
+            className="absolute top-0 z-10 overflow-hidden"
           >
-            {/* Top 30px progress bar track with percentage */}
             <div
               style={{
-                height: `${MAINHUD_GEOMETRY.bombTimerHeight}px`,
-                backgroundColor: 'rgba(0, 0, 0, 0.25)',
-                borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
+                backgroundColor: MAINHUD_COLORS.surface,
               }}
-              className="relative flex w-full shrink-0 items-center justify-center overflow-hidden"
+              className={`${
+                plantingLatch.isExiting ? 'animate-mainhud-strip-exit' : 'animate-mainhud-strip-wipe'
+              } h-full w-full overflow-hidden`}
             >
               <div
-                style={{
-                  backgroundColor: MAINHUD_COLORS.t,
-                  borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
-                  transform: `scaleX(${plantingLatch.value.pct / 100})`,
-                  transformOrigin: 'left center',
-                  transition: `transform ${pollIntervalMs}ms linear`,
-                }}
-                className="absolute inset-0"
-              />
-              <span
-                data-testid="mainhud-plant-pct"
-                style={{ ...MAINHUD_TEXT_STYLE, fontSize: '16px', lineHeight: 1 }}
-                className="relative z-10 font-extrabold text-white"
+                className={`${
+                  plantingLatch.isExiting
+                    ? 'animate-mainhud-strip-exit-inner'
+                    : 'animate-mainhud-strip-wipe-inner'
+                } flex h-full w-full flex-col`}
               >
-                {plantingLatch.value.pct}%
-              </span>
-            </div>
-            <div className="flex flex-1 flex-col items-center justify-center gap-[8px] px-4 pb-2">
-              <span
-                style={{ ...MAINHUD_TEXT_STYLE, fontSize: '28px', lineHeight: 1 }}
-                className="max-w-full truncate font-extrabold uppercase tracking-[0.02em] text-white"
-              >
-                {plantingLatch.value.planterName}
-              </span>
-              <span
-                style={{ ...MAINHUD_TEXT_STYLE, fontSize: '15px', lineHeight: 1 }}
-                className="font-extrabold uppercase tracking-[0.03em] text-white"
-              >
-                PLANTING THE BOMB
-              </span>
+                {/* Top 30px progress bar track with percentage */}
+                <div
+                  style={{
+                    height: `${MAINHUD_GEOMETRY.bombTimerHeight}px`,
+                    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+                    borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
+                  }}
+                  className="relative flex w-full shrink-0 items-center justify-center overflow-hidden"
+                >
+                  <div
+                    style={{
+                      backgroundColor: MAINHUD_COLORS.t,
+                      borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
+                      transform: `scaleX(${plantingLatch.value.pct / 100})`,
+                      transformOrigin: 'left center',
+                      transition: `transform ${pollIntervalMs}ms linear`,
+                    }}
+                    className="absolute inset-0"
+                  />
+                  <span
+                    data-testid="mainhud-plant-pct"
+                    style={{ ...MAINHUD_TEXT_STYLE, fontSize: '16px', lineHeight: 1 }}
+                    className="relative z-10 font-extrabold text-white"
+                  >
+                    {plantingLatch.value.pct}%
+                  </span>
+                </div>
+                <div className="flex flex-1 flex-col items-center justify-center gap-[8px] px-4 pb-2">
+                  <span
+                    style={{ ...MAINHUD_TEXT_STYLE, fontSize: '28px', lineHeight: 1 }}
+                    className="max-w-full truncate font-extrabold uppercase tracking-[0.02em] text-white"
+                  >
+                    {plantingLatch.value.planterName}
+                  </span>
+                  <span
+                    style={{ ...MAINHUD_TEXT_STYLE, fontSize: '15px', lineHeight: 1 }}
+                    className="font-extrabold uppercase tracking-[0.03em] text-white"
+                  >
+                    PLANTING THE BOMB
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -259,25 +282,35 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = React.m
               top: '2px',
               width: `${MAINHUD_GEOMETRY.bombTimerWidth}px`,
               height: `${MAINHUD_GEOMETRY.bombTimerHeight}px`,
-              backgroundColor: MAINHUD_COLORS.surface,
               borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
             }}
-            className={`${
-              plantedStripLatch.isExiting ? 'animate-mainhud-strip-exit' : 'animate-mainhud-strip-wipe'
-            } absolute overflow-hidden`}
+            className="absolute z-20 overflow-hidden"
           >
             <div
-              data-testid="mainhud-bomb-timer-fill"
               style={{
-                backgroundColor: MAINHUD_COLORS.t,
-                borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
-                transform: `scaleX(${plantedStripLatch.value.pct / 100})`,
-                transformOrigin:
-                  plantedStripLatch.value.tSlot === 'left' ? 'right center' : 'left center',
-                transition: `transform ${pollIntervalMs}ms linear`,
+                backgroundColor: MAINHUD_COLORS.surface,
               }}
-              className="absolute inset-0"
-            />
+              className={`${
+                plantedStripLatch.isExiting
+                  ? 'animate-mainhud-strip-exit'
+                  : skipPlantedWipeRef.current
+                    ? ''
+                    : 'animate-mainhud-strip-wipe'
+              } relative h-full w-full overflow-hidden`}
+            >
+              <div
+                data-testid="mainhud-bomb-timer-fill"
+                style={{
+                  backgroundColor: MAINHUD_COLORS.t,
+                  borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
+                  transform: `scaleX(${plantedStripLatch.value.pct / 100})`,
+                  transformOrigin:
+                    plantedStripLatch.value.tSlot === 'left' ? 'right center' : 'left center',
+                  transition: `transform ${pollIntervalMs}ms linear`,
+                }}
+                className="absolute inset-0"
+              />
+            </div>
           </div>
         )}
 
@@ -290,32 +323,60 @@ export const MainBombStatusBanner: React.FC<MainBombStatusBannerProps> = React.m
               left: `${defusingLatch.value.leftOffset}px`,
               width: `${MAINHUD_GEOMETRY.bombPanelWidth}px`,
               height: `${MAINHUD_GEOMETRY.bombPanelHeight}px`,
-              backgroundColor: MAINHUD_COLORS.surface,
               borderRadius: `${MAINHUD_GEOMETRY.radius}px`,
             }}
-            className={`${
-              defusingLatch.isExiting ? 'animate-mainhud-strip-exit' : 'animate-mainhud-strip-wipe'
-            } absolute top-0 flex flex-col items-center justify-center gap-[8px] px-4`}
+            className="absolute top-0 z-10 overflow-hidden"
           >
-            <span
-              data-testid="mainhud-defuse-timer"
-              style={{ ...MAINHUD_TEXT_STYLE, fontSize: '36px', lineHeight: 1 }}
-              className="font-extrabold tracking-[0.01em] text-white"
+            <div
+              className={`${
+                defusingLatch.isExiting ? 'animate-mainhud-strip-exit' : ''
+              } relative h-full w-full overflow-hidden`}
             >
-              {defusingLatch.value.countdown}
-            </span>
-            <span
-              style={{ ...MAINHUD_TEXT_STYLE, fontSize: '28px', lineHeight: 1 }}
-              className="max-w-full truncate font-extrabold uppercase tracking-[0.02em] text-white"
-            >
-              {defusingLatch.value.defuserName}
-            </span>
-            <span
-              style={{ ...MAINHUD_TEXT_STYLE, fontSize: '15px', lineHeight: 1 }}
-              className="font-extrabold uppercase tracking-[0.03em] text-white"
-            >
-              DEFUSING THE BOMB
-            </span>
+              <div
+                className={`${
+                  defusingLatch.isExiting ? 'animate-mainhud-strip-exit-inner' : ''
+                } relative h-full w-full`}
+              >
+                <div
+                  style={{
+                    backgroundColor: MAINHUD_COLORS.ct,
+                  }}
+                  className="animate-mainhud-roundwin-curtain absolute inset-0"
+                />
+                <div
+                  style={{
+                    backgroundColor: MAINHUD_COLORS.surface,
+                    animationDelay: '65ms',
+                  }}
+                  className="animate-mainhud-strip-wipe absolute inset-0 overflow-hidden"
+                >
+                  <div
+                    style={{ animationDelay: '65ms' }}
+                    className="animate-mainhud-strip-wipe-inner flex h-full w-full flex-col items-center justify-center gap-[8px] px-4"
+                  >
+                    <span
+                      data-testid="mainhud-defuse-timer"
+                      style={{ ...MAINHUD_TEXT_STYLE, fontSize: '36px', lineHeight: 1 }}
+                      className="font-extrabold tracking-[0.01em] text-white"
+                    >
+                      {defusingLatch.value.countdown}
+                    </span>
+                    <span
+                      style={{ ...MAINHUD_TEXT_STYLE, fontSize: '28px', lineHeight: 1 }}
+                      className="max-w-full truncate font-extrabold uppercase tracking-[0.02em] text-white"
+                    >
+                      {defusingLatch.value.defuserName}
+                    </span>
+                    <span
+                      style={{ ...MAINHUD_TEXT_STYLE, fontSize: '15px', lineHeight: 1 }}
+                      className="font-extrabold uppercase tracking-[0.03em] text-white"
+                    >
+                      DEFUSING THE BOMB
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </div>
